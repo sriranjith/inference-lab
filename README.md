@@ -22,10 +22,9 @@ Download and extract the archive for your operating system and CPU from [Release
 | Linux, ARM64 | `inference-lab-linux-arm64.tar.gz` |
 | Windows, x86-64 | `inference-lab-linux-amd64.tar.gz` inside WSL2 with Docker integration |
 
-Start Docker with Linux containers. Allocate at least 2 CPUs and 3 GiB of RAM to Docker, with 4 GiB RAM and 12 GiB available disk recommended. The first run downloads container images and the starter model. For private packages, use a GitHub classic personal access token with `read:packages` and enter it when Docker prompts for a password.
+Start Docker with Linux containers. Allocate at least 2 CPUs and 3 GiB of RAM to Docker, with 4 GiB RAM and 12 GiB available disk recommended. The first run downloads container images and the starter model.
 
 ```sh
-docker login ghcr.io -u YOUR_GITHUB_USERNAME
 ./inference-lab up
 ```
 
@@ -36,6 +35,8 @@ Open **http://127.0.0.1:8081** when the launcher reports that the Playground is 
 - `./inference-lab reset --yes` deletes the packaged lab cluster and its data.
 
 The CPU release workflow validates streamed chat, benchmarking, and persistence after restart on Linux x86-64 and ARM64 before publishing a GitHub Release. vLLM and SGLang remain available as separate runtime experiments.
+
+If you use a private build, sign in with `docker login ghcr.io -u YOUR_GITHUB_USERNAME` before running the launcher. Enter a GitHub classic personal access token with `read:packages` when Docker prompts for a password.
 
 ## Build from source
 
