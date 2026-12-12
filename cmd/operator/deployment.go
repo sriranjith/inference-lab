@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"inference.local/lab/internal/inference"
@@ -105,10 +106,22 @@ func (r *reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		dep.Spec.Template.Spec.Volumes = volumes
 		arch, _, _ := unstructured.NestedString(model.Object, "spec", "runtimeProfile", "architecture")
 		osName, _, _ := unstructured.NestedString(model.Object, "spec", "runtimeProfile", "os")
+		dep.Spec.Template.Spec.NodeSelector = nil
+		dep.Spec.Template.Spec.Affinity = nil
 		if arch != "" && osName != "" {
-			dep.Spec.Template.Spec.NodeSelector = map[string]string{"kubernetes.io/arch": arch, "kubernetes.io/os": osName}
-		} else {
-			dep.Spec.Template.Spec.NodeSelector = nil
+			dep.Spec.Template.Spec.NodeSelector = map[string]string{"kubernetes.io/os": osName}
+			architectures := strings.Split(arch, ",")
+			if len(architectures) == 1 {
+				dep.Spec.Template.Spec.NodeSelector["kubernetes.io/arch"] = arch
+			} else {
+				dep.Spec.Template.Spec.Affinity = &corev1.Affinity{NodeAffinity: &corev1.NodeAffinity{
+					RequiredDuringSchedulingIgnoredDuringExecution: &corev1.NodeSelector{
+						NodeSelectorTerms: []corev1.NodeSelectorTerm{{MatchExpressions: []corev1.NodeSelectorRequirement{
+							{Key: "kubernetes.io/arch", Operator: corev1.NodeSelectorOpIn, Values: architectures},
+						}}},
+					},
+				}}
+			}
 		}
 		probeTimeout := int32(1)
 		if runtimeName == "sglang" {

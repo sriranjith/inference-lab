@@ -72,6 +72,9 @@ spec:
         - name: operator
           image: inference-operator:local
           imagePullPolicy: Never
+          env:
+            - name: PREPARER_IMAGE
+              value: inference-preparer:local
           resources:
             requests: {cpu: 50m, memory: 64Mi}
             limits: {cpu: 500m, memory: 256Mi}

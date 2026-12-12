@@ -19,7 +19,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 )
 
-type artifactReconciler struct{ client.Client }
+type artifactReconciler struct {
+	client.Client
+	preparerImage string
+}
 
 func (r *artifactReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	a := &unstructured.Unstructured{}
@@ -54,7 +57,7 @@ func (r *artifactReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 	if apierrors.IsNotFound(err) {
 		backoff := int32(0)
 		group := int64(65532)
-		job = &batchv1.Job{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: req.Namespace}, Spec: batchv1.JobSpec{BackoffLimit: &backoff, Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{RestartPolicy: corev1.RestartPolicyNever, SecurityContext: &corev1.PodSecurityContext{FSGroup: &group}, Containers: []corev1.Container{{Name: "preparer", Image: "inference-preparer:local", ImagePullPolicy: corev1.PullNever, Env: []corev1.EnvVar{{Name: "ARTIFACT_ID", Value: a.GetName()}, {Name: "REPOSITORY", Value: repo}, {Name: "REVISION", Value: revision}, {Name: "FILENAME", Value: file}, {Name: "FORMAT", Value: format}}, VolumeMounts: []corev1.VolumeMount{{Name: "models", MountPath: "/models"}}, TerminationMessagePolicy: corev1.TerminationMessageFallbackToLogsOnError}}, Volumes: []corev1.Volume{{Name: "models", VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: "model-artifacts"}}}}}}}}
+		job = &batchv1.Job{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: req.Namespace}, Spec: batchv1.JobSpec{BackoffLimit: &backoff, Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{RestartPolicy: corev1.RestartPolicyNever, SecurityContext: &corev1.PodSecurityContext{FSGroup: &group}, Containers: []corev1.Container{{Name: "preparer", Image: r.preparerImage, ImagePullPolicy: corev1.PullNever, Env: []corev1.EnvVar{{Name: "ARTIFACT_ID", Value: a.GetName()}, {Name: "REPOSITORY", Value: repo}, {Name: "REVISION", Value: revision}, {Name: "FILENAME", Value: file}, {Name: "FORMAT", Value: format}}, VolumeMounts: []corev1.VolumeMount{{Name: "models", MountPath: "/models"}}, TerminationMessagePolicy: corev1.TerminationMessageFallbackToLogsOnError}}, Volumes: []corev1.Volume{{Name: "models", VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: "model-artifacts"}}}}}}}}
 		if err = controllerutil.SetControllerReference(a, job, r.Scheme()); err != nil {
 			return ctrl.Result{}, err
 		}
@@ -173,7 +176,7 @@ func (r *artifactReconciler) cleanup(ctx context.Context, a *unstructured.Unstru
 	if apierrors.IsNotFound(err) {
 		backoff := int32(1)
 		group := int64(65532)
-		job = &batchv1.Job{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: a.GetNamespace()}, Spec: batchv1.JobSpec{BackoffLimit: &backoff, Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{RestartPolicy: corev1.RestartPolicyNever, SecurityContext: &corev1.PodSecurityContext{FSGroup: &group}, Containers: []corev1.Container{{Name: "cleanup", Image: "inference-preparer:local", ImagePullPolicy: corev1.PullNever, Env: []corev1.EnvVar{{Name: "MODE", Value: "cleanup"}, {Name: "ARTIFACT_ID", Value: a.GetName()}}, VolumeMounts: []corev1.VolumeMount{{Name: "models", MountPath: "/models"}}}}, Volumes: []corev1.Volume{{Name: "models", VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: "model-artifacts"}}}}}}}}
+		job = &batchv1.Job{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: a.GetNamespace()}, Spec: batchv1.JobSpec{BackoffLimit: &backoff, Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{RestartPolicy: corev1.RestartPolicyNever, SecurityContext: &corev1.PodSecurityContext{FSGroup: &group}, Containers: []corev1.Container{{Name: "cleanup", Image: r.preparerImage, ImagePullPolicy: corev1.PullNever, Env: []corev1.EnvVar{{Name: "MODE", Value: "cleanup"}, {Name: "ARTIFACT_ID", Value: a.GetName()}}, VolumeMounts: []corev1.VolumeMount{{Name: "models", MountPath: "/models"}}}}, Volumes: []corev1.Volume{{Name: "models", VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: "model-artifacts"}}}}}}}}
 		ttl := int32(300)
 		job.Spec.TTLSecondsAfterFinished = &ttl
 		if err = r.Create(ctx, job); err != nil {

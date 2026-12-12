@@ -28,9 +28,9 @@ deployment. To switch profiles, stop and redeploy the model. The operator's
 runtime adapters in `cmd/operator/runtime.go` produce engine-specific flags,
 environment and mounts; Kubernetes handles container pulls and lifecycle.
 
-The profiles target Linux ARM64 CPU nodes. CPU and memory values are starting
+The default llama.cpp CPU profile targets Linux x86-64 and ARM64 nodes. The vLLM and SGLang CPU profiles target Linux ARM64 nodes. CPU and memory values are starting
 points, not guarantees that a particular model will fit. The scheduler uses
-the profile's OS and architecture. The image is selected by the profile; the
+the profile's OS and eligible architectures. The image is selected by the profile; the
 legacy image field on older catalog entries is not used for new deployments.
 The admin deployment status reports Kubernetes image-pull errors.
 

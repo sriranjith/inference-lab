@@ -35,7 +35,11 @@ func main() {
 	}
 	artifactObj := &unstructured.Unstructured{}
 	artifactObj.SetGroupVersionKind(inference.ArtifactKind)
-	if err = ctrl.NewControllerManagedBy(mgr).For(artifactObj).Owns(&batchv1.Job{}).Complete(&artifactReconciler{mgr.GetClient()}); err != nil {
+	preparerImage := os.Getenv("PREPARER_IMAGE")
+	if preparerImage == "" {
+		preparerImage = "inference-preparer:local"
+	}
+	if err = ctrl.NewControllerManagedBy(mgr).For(artifactObj).Owns(&batchv1.Job{}).Complete(&artifactReconciler{Client: mgr.GetClient(), preparerImage: preparerImage}); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

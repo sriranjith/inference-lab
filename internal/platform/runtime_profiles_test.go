@@ -33,7 +33,7 @@ func TestDeploymentSnapshotsProfileAndRejectsMismatch(t *testing.T) {
 	if w := request("missing"); w.Code != 400 {
 		t.Fatalf("unknown: %d %s", w.Code, w.Body)
 	}
-	if w := request("llama-cpp-cpu-arm64-v1"); w.Code != 202 {
+	if w := request(""); w.Code != 202 {
 		t.Fatalf("deploy: %d %s", w.Code, w.Body)
 	}
 	d, err := s.deployments.Get(context.Background(), "test", metav1.GetOptions{})
@@ -42,7 +42,9 @@ func TestDeploymentSnapshotsProfileAndRejectsMismatch(t *testing.T) {
 	}
 	image, _, _ := unstructured.NestedString(d.Object, "spec", "image")
 	id, _, _ := unstructured.NestedString(d.Object, "spec", "runtimeProfile", "id")
-	if image != runtimeProfiles[0].Image || id != runtimeProfiles[0].ID {
+	arch, _, _ := unstructured.NestedString(d.Object, "spec", "runtimeProfile", "architecture")
+	profile, _ := findProfile("llama-cpp-cpu-v2", "")
+	if image != profile.Image || id != "llama-cpp-cpu-v2" || arch != "amd64,arm64" {
 		t.Fatalf("profile not snapshotted: %s %s", image, id)
 	}
 }

@@ -10,6 +10,35 @@ Learn inference serving and Kubernetes operators by running a small open-weight 
 
 The operator watches custom resources and owned workloads, reconciles the declared image/model/resources, and reports readiness in status. The first model is downloaded by each Pod at startup. The local kind cluster uses Linux CPU; it does not pass the Mac's Metal GPU into the model Pod. No cloud inference service is involved; downloading images and weights requires network access.
 
+## Run a packaged release
+
+Download and extract the archive for your operating system and CPU from [Releases](https://github.com/sriranjith/inference-lab/releases). Keep the bundled `tools` directory next to the launcher.
+
+| Host | Archive |
+| --- | --- |
+| macOS, Apple Silicon | `inference-lab-darwin-arm64.tar.gz` |
+| macOS, Intel | `inference-lab-darwin-amd64.tar.gz` |
+| Linux, x86-64 | `inference-lab-linux-amd64.tar.gz` |
+| Linux, ARM64 | `inference-lab-linux-arm64.tar.gz` |
+| Windows, x86-64 | `inference-lab-linux-amd64.tar.gz` inside WSL2 with Docker integration |
+
+Start Docker with Linux containers. Allocate at least 2 CPUs and 3 GiB of RAM to Docker, with 4 GiB RAM and 12 GiB available disk recommended. The first run downloads container images and the starter model. For private packages, use a GitHub classic personal access token with `read:packages` and enter it when Docker prompts for a password.
+
+```sh
+docker login ghcr.io -u YOUR_GITHUB_USERNAME
+./inference-lab up
+```
+
+Open **http://127.0.0.1:8081** when the launcher reports that the Playground is ready. Use `up --port 8082` if the default port is occupied. The launcher creates the `inference-lab-local` kind cluster with its own kubeconfig and verifies a streamed response from Qwen on CPU.
+
+- `./inference-lab status` lists the lab workloads and model artifact.
+- Ctrl+C closes the local connection. Run `./inference-lab stop` to stop the cluster and preserve the catalog, model cache, and benchmark history. Run `up` to resume.
+- `./inference-lab reset --yes` deletes the packaged lab cluster and its data.
+
+The CPU release workflow validates streamed chat, benchmarking, and persistence after restart on Linux x86-64 and ARM64 before publishing a GitHub Release. vLLM and SGLang remain available as separate runtime experiments.
+
+## Build from source
+
 ## Prerequisites
 
 Apple Silicon Mac, Docker-compatible daemon, kind, kubectl, Go, Python 3, internet and several GB free RAM/disk. Docker must be reachable from the shell. `docker info` checks this. A kind cluster requires a Docker-compatible daemon that works with kind; Podman compatibility varies. The model and runtime image are third-party downloads; review their licenses before publishing or commercial use.
