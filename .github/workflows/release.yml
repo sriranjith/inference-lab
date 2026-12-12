@@ -3,6 +3,12 @@ name: Package Inference Lab
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -10,6 +16,7 @@ permissions:
 env:
   KIND_VERSION: v0.33.0
   KUBECTL_VERSION: v1.35.0
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   images:
@@ -20,6 +27,8 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
       - uses: actions/setup-go@v6
         with:
           go-version: '1.27.x'
@@ -29,14 +38,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          revision=$(git rev-parse HEAD)
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           for component in operator platform preparer; do
             dockerfile="Dockerfile.$component"
             if [[ "$component" == operator ]]; then dockerfile=Dockerfile; fi
             docker buildx build --push --platform linux/amd64,linux/arm64 \
               --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-              -f "$dockerfile" -t "ghcr.io/${GITHUB_REPOSITORY,,}-$component:git-$GITHUB_SHA" .
+              --label "org.opencontainers.image.revision=$revision" \
+              -f "$dockerfile" -t "ghcr.io/${GITHUB_REPOSITORY,,}-$component:git-$revision" .
           done
 
   bundles:
@@ -51,15 +61,18 @@ jobs:
       TARGET_ARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
       - uses: actions/setup-go@v6
         with:
           go-version: '1.27.x'
       - name: Build launcher and bundle Kubernetes tools
         run: |
+          revision=$(git rev-parse HEAD)
           bundle="inference-lab-$TARGET_OS-$TARGET_ARCH"
           mkdir -p "$bundle/tools"
           CGO_ENABLED=0 GOOS="$TARGET_OS" GOARCH="$TARGET_ARCH" go build -trimpath \
-            -ldflags "-s -w -X main.version=$GITHUB_REF_NAME -X main.imageTag=git-$GITHUB_SHA -X main.imagePrefix=ghcr.io/${GITHUB_REPOSITORY,,}" \
+            -ldflags "-s -w -X main.version=$RELEASE_TAG -X main.imageTag=git-$revision -X main.imagePrefix=ghcr.io/${GITHUB_REPOSITORY,,}" \
             -o "$bundle/inference-lab" ./cmd/inference-lab
           kind_url="https://github.com/kubernetes-sigs/kind/releases/download/$KIND_VERSION/kind-$TARGET_OS-$TARGET_ARCH"
           kubectl_url="https://dl.k8s.io/release/$KUBECTL_VERSION/bin/$TARGET_OS/$TARGET_ARCH/kubectl"
@@ -95,6 +108,8 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
       - uses: actions/download-artifact@v4
         with:
           name: inference-lab-linux-${{ matrix.arch }}
@@ -122,5 +137,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum inference-lab-*.tar.gz > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --generate-notes SHA256SUMS inference-lab-*.tar.gz
