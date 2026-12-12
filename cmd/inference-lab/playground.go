@@ -90,11 +90,19 @@ func (p playground) start(ctx context.Context) error {
 	fmt.Println("Preparing the starter model (the first run downloads model weights)")
 	path := "/api/admin/models/" + demoID
 	var changes = struct{ registered, prepared, deployed bool }{}
+	var catalogUnavailableSince time.Time
 	if err := waitFor(ctx, 30*time.Minute, "starter model", func(ctx context.Context) (bool, error) {
 		var entries []catalogEntry
 		if err := p.request(ctx, http.MethodGet, "/api/admin/models", nil, &entries); err != nil {
-			return false, err
+			if catalogUnavailableSince.IsZero() {
+				catalogUnavailableSince = time.Now()
+			}
+			if time.Since(catalogUnavailableSince) >= 90*time.Second {
+				return false, err
+			}
+			return false, nil
 		}
+		catalogUnavailableSince = time.Time{}
 		for _, entry := range entries {
 			if entry.Model.ID != demoID {
 				continue
