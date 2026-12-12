@@ -1,0 +1,21 @@
+FROM golang:1.27 AS backend
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd/platform ./cmd/platform
+COPY internal ./internal
+RUN CGO_ENABLED=0 go build -o /platform ./cmd/platform
+
+FROM node:24 AS frontend
+WORKDIR /src
+COPY ui/package.json ui/package-lock.json ./
+RUN npm ci
+COPY ui/build.mjs ui/index.html ui/style.css ./
+COPY ui/src ./src
+RUN npm run build
+
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=backend /platform /platform
+COPY --from=frontend /src/dist /app/ui/
+USER 65532:65532
+ENTRYPOINT ["/platform"]

@@ -1,0 +1,6 @@
+.git
+.vscode
+ui/node_modules
+ui/dist
+results
+**/__pycache__

@@ -1,0 +1,9 @@
+FROM golang:1.27 AS build
+WORKDIR /src
+COPY go.mod ./
+COPY cmd/preparer ./cmd/preparer
+RUN CGO_ENABLED=0 go build -o /preparer ./cmd/preparer
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=build /preparer /preparer
+USER 65532:65532
+ENTRYPOINT ["/preparer"]

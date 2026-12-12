@@ -1,0 +1,178 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Model deployment and readiness",
+    "output": "docs/architecture/model-deployment.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "parentHref": "overview.html"
+  },
+  "participants": [
+    {
+      "id": "browser",
+      "type": "frontend",
+      "label": "Admin UI",
+      "sublabel": "React",
+      "explanation": "The platform serves the built UI. Playground, Admin, and Benchmarks call the same HTTP API. See ui/src/App.jsx and ui/src/api.js."
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "Platform API",
+      "sublabel": "Go HTTP server",
+      "explanation": "Registers models, manages artifacts and deployments, routes chat, and runs benchmarks. See internal/platform/server.go."
+    },
+    {
+      "id": "kube",
+      "type": "backend",
+      "label": "Kubernetes API",
+      "sublabel": "Custom resources",
+      "explanation": "The API stores Model, ModelArtifact, ModelDeployment, and BenchmarkRun resources. See config/catalog.yaml, config/crd.yaml, and config/artifact.yaml."
+    },
+    {
+      "id": "operator",
+      "type": "backend",
+      "label": "Inference operator",
+      "sublabel": "Deployment reconciler"
+    },
+    {
+      "id": "pods",
+      "type": "backend",
+      "label": "Serving pods",
+      "sublabel": "Engine startup and health"
+    }
+  ],
+  "messages": [
+    {
+      "id": "deploy",
+      "from": "browser",
+      "to": "api",
+      "label": "POST deployment with runtime profile",
+      "y": 160,
+      "variant": "emphasis"
+    },
+    {
+      "id": "artifact",
+      "from": "api",
+      "to": "kube",
+      "label": "Read catalog and artifact state",
+      "y": 196,
+      "variant": "default"
+    },
+    {
+      "id": "artifact-data",
+      "from": "kube",
+      "to": "api",
+      "label": "Return model and artifact resources",
+      "y": 232,
+      "variant": "return"
+    },
+    {
+      "id": "desired-state",
+      "from": "api",
+      "to": "kube",
+      "label": "Create ModelDeployment",
+      "y": 268,
+      "variant": "emphasis"
+    },
+    {
+      "id": "accepted",
+      "from": "api",
+      "to": "browser",
+      "label": "202 DEPLOYING",
+      "y": 304,
+      "variant": "return"
+    },
+    {
+      "id": "watch",
+      "from": "kube",
+      "to": "operator",
+      "label": "Notify of new ModelDeployment",
+      "y": 340,
+      "variant": "dashed"
+    },
+    {
+      "id": "apply",
+      "from": "operator",
+      "to": "kube",
+      "label": "Reconcile Deployment and Service",
+      "y": 376,
+      "variant": "emphasis"
+    },
+    {
+      "id": "schedule",
+      "from": "kube",
+      "to": "pods",
+      "label": "Kubernetes starts serving pods",
+      "y": 412,
+      "variant": "default"
+    },
+    {
+      "id": "probe",
+      "from": "pods",
+      "to": "kube",
+      "label": "Kubelet reports probe status",
+      "y": 448,
+      "variant": "return"
+    },
+    {
+      "id": "inspect",
+      "from": "operator",
+      "to": "kube",
+      "label": "Read Deployment and Pod status",
+      "y": 484,
+      "variant": "default"
+    },
+    {
+      "id": "write-status",
+      "from": "operator",
+      "to": "kube",
+      "label": "Update Ready condition and reason",
+      "y": 520,
+      "variant": "emphasis"
+    },
+    {
+      "id": "refresh",
+      "from": "browser",
+      "to": "api",
+      "label": "Poll GET /api/catalog/models",
+      "y": 556,
+      "variant": "default"
+    },
+    {
+      "id": "read-status",
+      "from": "api",
+      "to": "kube",
+      "label": "Read models, deployments, artifacts",
+      "y": 592,
+      "variant": "default"
+    },
+    {
+      "id": "status-view",
+      "from": "api",
+      "to": "browser",
+      "label": "Return catalog with status",
+      "y": 628,
+      "variant": "return"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Admission",
+      "items": [
+        "The API requires a current, READY artifact with a matching format and no deletion timestamp. The operator also requires the prepared file path.",
+        "See internal/platform/deployment.go:39\u2013109 and cmd/operator/deployment.go:45\u201376."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Readiness",
+      "items": [
+        "READY requires the workload to observe its current generation and all requested replicas to be ready. A Pod can be Running while its startup or readiness probe is still pending.",
+        "The API maps the current Ready condition to READY, NOT_READY, FAILED, or DEPLOYING. See internal/platform/deployment_status.go:11\u201338."
+      ]
+    }
+  ]
+}

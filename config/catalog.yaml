@@ -1,0 +1,52 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: models.inference.local
+spec:
+  group: inference.local
+  scope: Namespaced
+  names: {plural: models, singular: model, kind: Model, shortNames: [imodel]}
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          properties:
+            spec:
+              type: object
+              required: [name, repository, quantization, runtime, image]
+              properties:
+                name: {type: string, minLength: 1}
+                repository: {type: string, pattern: '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$'}
+                quantization: {type: string, minLength: 1}
+                runtime: {type: string, enum: [llama-cpp, vllm]}
+                image: {type: string, minLength: 1}
+                description: {type: string}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: benchmarkruns.inference.local
+spec:
+  group: inference.local
+  scope: Namespaced
+  names: {plural: benchmarkruns, singular: benchmarkrun, kind: BenchmarkRun}
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          properties:
+            spec:
+              type: object
+              required: [report]
+              properties:
+                report:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true

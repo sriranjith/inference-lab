@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Playground chat streaming",
+    "output": "docs/architecture/chat-streaming.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "parentHref": "overview.html"
+  },
+  "participants": [
+    {
+      "id": "browser",
+      "type": "frontend",
+      "label": "Browser UI",
+      "sublabel": "React",
+      "explanation": "The platform serves the built UI. Playground, Admin, and Benchmarks call the same HTTP API. See ui/src/App.jsx and ui/src/api.js."
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "Platform API",
+      "sublabel": "Go HTTP server",
+      "explanation": "Registers models, manages artifacts and deployments, routes chat, and runs benchmarks. See internal/platform/server.go."
+    },
+    {
+      "id": "kube",
+      "type": "backend",
+      "label": "Kubernetes API",
+      "sublabel": "Custom resources",
+      "explanation": "The API stores Model, ModelArtifact, ModelDeployment, and BenchmarkRun resources. See config/catalog.yaml, config/crd.yaml, and config/artifact.yaml."
+    },
+    {
+      "id": "service",
+      "type": "backend",
+      "label": "Model Service",
+      "sublabel": "ClusterIP :8080",
+      "explanation": "The service selects the model's serving pods. See cmd/operator/deployment.go:127\u2013134."
+    },
+    {
+      "id": "engine",
+      "type": "backend",
+      "label": "Runtime pod",
+      "sublabel": "OpenAI-compatible server"
+    }
+  ],
+  "messages": [
+    {
+      "id": "submit",
+      "from": "browser",
+      "to": "api",
+      "label": "POST /v1/chat/completions",
+      "y": 160,
+      "variant": "emphasis"
+    },
+    {
+      "id": "resolve",
+      "from": "api",
+      "to": "kube",
+      "label": "Get Model and ModelDeployment",
+      "y": 196,
+      "variant": "default"
+    },
+    {
+      "id": "status",
+      "from": "kube",
+      "to": "api",
+      "label": "Model metadata and Ready condition",
+      "y": 232,
+      "variant": "return"
+    },
+    {
+      "id": "forward",
+      "from": "api",
+      "to": "service",
+      "label": "If READY, forward rewritten request",
+      "y": 268,
+      "variant": "emphasis"
+    },
+    {
+      "id": "route",
+      "from": "service",
+      "to": "engine",
+      "label": "Route to a serving pod",
+      "y": 304,
+      "variant": "default"
+    },
+    {
+      "id": "generate",
+      "from": "engine",
+      "to": "service",
+      "label": "SSE content chunks",
+      "y": 340,
+      "variant": "return"
+    },
+    {
+      "id": "upstream",
+      "from": "service",
+      "to": "api",
+      "label": "Relay response stream",
+      "y": 376,
+      "variant": "return"
+    },
+    {
+      "id": "flush",
+      "from": "api",
+      "to": "browser",
+      "label": "Flush chunks as they arrive",
+      "y": 412,
+      "variant": "emphasis"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "Readiness gate",
+      "items": [
+        "The API returns 404 for an unknown model and 503 for a deployment that is still unready. It does not contact the Service in either case."
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Model alias",
+      "items": [
+        "For prepared artifacts the upstream model name is the registered ID. Legacy llama.cpp uses repository:quantization.",
+        "See internal/platform/inference.go:31\u2013114 and ui/src/api.js."
+      ]
+    }
+  ]
+}
