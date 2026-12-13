@@ -2,6 +2,8 @@
 
 Learn inference serving and Kubernetes operators by running a small open-weight model locally, changing the desired state, and benchmarking the endpoint. This is an educational prototype, not a production-ready serving platform.
 
+[Visit the project site](https://sriranjith.github.io/inference-lab/) for setup guides and interactive architecture diagrams.
+
 ## Architecture
 
 [Explore the Archify diagrams](docs/architecture/README.md) for the platform, artifact lifecycle, deployment readiness, chat streaming, and benchmarks.
