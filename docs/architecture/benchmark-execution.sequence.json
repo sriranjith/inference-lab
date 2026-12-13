@@ -28,7 +28,7 @@
       "type": "backend",
       "label": "Kubernetes API",
       "sublabel": "Custom resources",
-      "explanation": "The API stores Model, ModelArtifact, ModelDeployment, and BenchmarkRun resources. See config/catalog.yaml, config/crd.yaml, and config/artifact.yaml."
+      "explanation": "The API stores Model, ModelArtifact and ModelDeployment resources. See config/catalog.yaml, config/crd.yaml, and config/artifact.yaml."
     },
     {
       "id": "service",
@@ -96,27 +96,11 @@
       "variant": "return"
     },
     {
-      "id": "save",
-      "from": "api",
-      "to": "kube",
-      "label": "Create BenchmarkRun with report",
-      "y": 412,
-      "variant": "emphasis"
-    },
-    {
-      "id": "saved",
-      "from": "kube",
-      "to": "api",
-      "label": "Confirm report persisted",
-      "y": 448,
-      "variant": "return"
-    },
-    {
       "id": "report",
       "from": "api",
       "to": "browser",
-      "label": "201 with report and run ID",
-      "y": 484,
+      "label": "201 after saving report in SQLite",
+      "y": 412,
       "variant": "return"
     }
   ],
@@ -132,7 +116,7 @@
       "dot": "emerald",
       "title": "Report",
       "items": [
-        "The API stores metrics and individual samples in a BenchmarkRun custom resource. Warm-up failure aborts the run. See internal/benchmark/runner.go and internal/platform/benchmark.go."
+        "The API saves the completed report and request samples in SQLite on the benchmark-history PVC. Warm-up failure aborts the run. See internal/platform/benchmark_store.go."
       ]
     }
   ]

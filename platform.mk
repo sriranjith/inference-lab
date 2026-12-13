@@ -1,13 +1,32 @@
-.PHONY: platform-install platform-forward
+PLATFORM_CLUSTER ?= inference-lab
+PLATFORM_PORT ?= 8081
+
+define platform-kubeconfig
+set -eu; \
+kubeconfig=$$(mktemp "$${TMPDIR:-/tmp}/inference-lab-kubeconfig.XXXXXX"); \
+trap 'unlink "$$kubeconfig"' EXIT; \
+KIND_EXPERIMENTAL_PROVIDER=docker kind get kubeconfig --name "$(PLATFORM_CLUSTER)" > "$$kubeconfig"; \
+export KUBECONFIG="$$kubeconfig";
+endef
+
+platform-kubectl = kubectl --context "kind-$(PLATFORM_CLUSTER)"
+
+.PHONY: platform-install platform-forward platform-up
 platform-install:
-	kubectl --context kind-inference-lab apply -f config/catalog.yaml
-	docker buildx build --load -f Dockerfile.platform -t inference-platform:local .
-	kind load docker-image inference-platform:local --name inference-lab
-	kubectl --context kind-inference-lab apply -f config/platform.yaml
-	kubectl --context kind-inference-lab rollout restart deployment/platform-api -n inference-lab
-	kubectl --context kind-inference-lab rollout status deployment/platform-api -n inference-lab --timeout=180s
+	@$(platform-kubeconfig) \
+	docker buildx build --load -f Dockerfile.platform -t inference-platform:local .; \
+	KIND_EXPERIMENTAL_PROVIDER=docker kind load docker-image inference-platform:local --name "$(PLATFORM_CLUSTER)"; \
+	$(platform-kubectl) apply -f config/catalog.yaml; \
+	$(platform-kubectl) apply -f config/platform.yaml; \
+	$(platform-kubectl) rollout restart deployment/platform-api -n inference-lab; \
+	$(platform-kubectl) rollout status deployment/platform-api -n inference-lab --timeout=180s
+
 platform-forward:
-	kubectl --context kind-inference-lab port-forward -n inference-lab service/platform-api 8081:8080
+	@$(platform-kubeconfig) \
+	$(platform-kubectl) port-forward --address 127.0.0.1 -n inference-lab service/platform-api "$(PLATFORM_PORT):8080"
+
+platform-up: platform-install
+	$(MAKE) platform-forward
 
 .PHONY: artifact-install
 artifact-install:

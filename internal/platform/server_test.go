@@ -23,11 +23,9 @@ func testServer(t *testing.T) *server {
 		inference.ModelDeployment: "ModelDeploymentList",
 		inference.ModelArtifact:   "ModelArtifactList",
 		inference.Model:           "ModelList",
-		inference.BenchmarkRun:    "BenchmarkRunList",
 	})
 	return &server{
 		models:      dc.Resource(inference.Model).Namespace("inference-lab"),
-		benchmarks:  dc.Resource(inference.BenchmarkRun).Namespace("inference-lab"),
 		deployments: dc.Resource(inference.ModelDeployment).Namespace("inference-lab"),
 		artifacts:   dc.Resource(inference.ModelArtifact).Namespace("inference-lab"),
 		namespace:   "inference-lab",

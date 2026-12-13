@@ -26,6 +26,13 @@ metadata:
   name: platform-api
   namespace: inference-lab
 ---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: inference-openai
+  namespace: inference-lab
+type: Opaque
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -33,8 +40,12 @@ metadata:
   namespace: inference-lab
 rules:
   - apiGroups: [inference.local]
-    resources: [modeldeployments, modelartifacts, models, benchmarkruns]
+    resources: [modeldeployments, modelartifacts, models]
     verbs: [get, list, create, update, delete]
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [inference-openai]
+    verbs: [get, patch]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -49,6 +60,17 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: platform-api
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: benchmark-history
+  namespace: inference-lab
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -68,6 +90,10 @@ spec:
       serviceAccountName: platform-api
       securityContext:
         fsGroup: 65532
+      volumes:
+        - name: benchmark-history
+          persistentVolumeClaim:
+            claimName: benchmark-history
       containers:
         - name: platform-api
           image: inference-platform:local
@@ -77,6 +103,9 @@ spec:
             - name: POD_NAMESPACE
               valueFrom:
                 fieldRef: {fieldPath: metadata.namespace}
+          volumeMounts:
+            - name: benchmark-history
+              mountPath: /var/lib/inference-lab
           readinessProbe:
             httpGet: {path: /healthz, port: 8080}
             periodSeconds: 5

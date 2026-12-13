@@ -6,8 +6,8 @@ import {Playground} from './Playground';
 import {useCatalog} from './useCatalog';
 
 const pages = {
-  playground: {name: 'Playground', title: 'Try a model', detail: 'Experiment with your deployed models.'},
-  benchmarks: {name: 'Benchmarks', title: 'Benchmarks', detail: 'Measure a repeatable workload against a model service.'},
+  playground: {name: 'Playground', title: 'Try a model', detail: 'Select a model and send a prompt.'},
+  benchmarks: {name: 'Benchmarks', title: 'Benchmarks', detail: 'Measure streaming inference and explore latency, throughput and concurrency.'},
   admin: {name: 'Admin', title: 'Lab administration', detail: 'Register, prepare and deploy models from one place.'},
 };
 
@@ -48,7 +48,7 @@ function App() {
         <div><h1>{page.title}</h1><p>{page.detail}</p></div>
         {isAdmin ? <button className="primary top-action" onClick={toggleRegister}>
           {registering ? 'Close form' : '+ Register model'}
-        </button> : <span className="pill">Local cluster</span>}
+        </button> : null}
       </div>
       {catalog.error && <div className="error" role="status">Model catalog unavailable. {
         catalog.items ? 'Showing the last known model data.' : 'Retrying automatically.'
@@ -61,7 +61,7 @@ function App() {
           onEdit={item => { setEditRequest({...item}); setTab('admin'); }}/>
       </div>
       <div hidden={tab !== 'benchmarks'}>
-        <Benchmarks {...demand} active={tab === 'benchmarks'}/>
+        <Benchmarks selection={selection} onError={setError} active={tab === 'benchmarks'}/>
       </div>
       <div hidden={!isAdmin}>
         <Admin active={isAdmin} catalog={catalog} registering={registering}

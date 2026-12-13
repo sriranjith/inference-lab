@@ -9,7 +9,6 @@ var (
 	Model           = GroupVersion.WithResource("models")
 	ModelArtifact   = GroupVersion.WithResource("modelartifacts")
 	ModelDeployment = GroupVersion.WithResource("modeldeployments")
-	BenchmarkRun    = GroupVersion.WithResource("benchmarkruns")
 
 	ArtifactKind   = GroupVersion.WithKind("ModelArtifact")
 	DeploymentKind = GroupVersion.WithKind("ModelDeployment")

@@ -2,19 +2,31 @@
 
 [Explore the platform architecture and request flows](architecture/README.md).
 
-The customer UI and admin UI are served by the Go API. Registering a model creates a Model custom resource; it does not create a Pod. Deploying creates a ModelDeployment custom resource; the existing operator creates the Deployment and Service. The API obtains readiness from that resource and forwards OpenAI-compatible chat requests to the model service. Model metadata and benchmark reports persist in the Kubernetes API; the platform API is intentionally one replica.
+The Go API serves the Playground and Admin. Registering a model creates a Model custom resource. For a cluster-hosted model, deploying creates a ModelDeployment resource that the operator reconciles into a Deployment and Service. For an OpenAI model, the platform sends chat requests to OpenAI using server-side credentials. Both use the same model catalog, completion endpoint, and benchmark runner. Completed benchmark reports persist in SQLite on a PVC. The platform API runs as a single replica.
 
-Run on the existing local kind cluster after the operator is installed:
+From the repo root, rebuild the platform and open the UI on an existing kind cluster with the operator installed.
 
 ```sh
-export KUBECONFIG=/tmp/inference-lab-kubeconfig
-make platform-install
-make platform-forward
+make platform-up
 ```
 
-Open http://localhost:8081 . Register a model with ID `qwen-small`, repository `Qwen/Qwen2.5-0.5B-Instruct-GGUF`, quantization `Q4_K_M`, and a display name. If the existing `qwen-small` CR is running, its status appears immediately; registering does not create or change it. For a separate experiment use a new ID, register it, and click Deploy. Check status using `kubectl --context kind-inference-lab get modeldeployments,pods -n inference-lab`.
+The default cluster name is `inference-lab`. For the launcher-created cluster, run `make platform-up PLATFORM_CLUSTER=inference-lab-local`. To reopen an installed UI without rebuilding, use `make platform-forward` with the same cluster setting. Use `PLATFORM_PORT=8082` to change the local port.
 
-Admin and customer endpoints have no authentication and are suitable only for the local lab. The local UI is served through port forwarding; never expose it publicly. The local cluster and its artifact volume need backups. Model and image downloads require a working network and suitable proxy configuration; model artifacts are prepared before deployment. A READY status reflects controller-reported readiness, not an inference guarantee. External providers, per-user authorization, quotas and production hardening remain future work.
+Open [Inference Lab](http://127.0.0.1:8081/) while the command is running. Press **Ctrl+C** to close the connection. To add a model, open **Admin → Register model** and enter a model ID, repository, quantization, and display name. Models already deployed in the cluster show their current status.
+
+The local UI is served through port forwarding and its endpoints are unauthenticated. Keep it local. Model and image downloads require network access. Back up the local cluster and its artifact volume.
+
+## OpenAI models
+
+1. In **Admin → OpenAI settings**, enter the project API key and save. Use the same panel to replace or remove the key. Changes apply to subsequent requests.
+2. In **Admin → Register model**, choose **OpenAI API**. Enter a lab model ID and display name, then enter the ID of a text model that supports Chat Completions and streaming. The lab ID is the alias used by the Playground, benchmarks, and `POST /v1/chat/completions`.
+
+OpenAI entries become selectable when the platform has a key. A successful completion confirms that the key can access the selected model. The platform sends prompts for these entries to OpenAI. **Allow OpenAI models in the public demo** is off by default. Enable it in **OpenAI settings** to include the models in the optional public gateway under its existing prompt and rate limits.
+
+The platform installation creates the `inference-openai` Secret. The platform service account can read and patch that named Secret. The settings API returns only whether a key is configured and whether public use is enabled.
+
+Benchmarks request streaming usage and report input, output, and cached tokens when the model service provides them. OpenAI benchmarks use the model's default temperature. Cluster-hosted benchmarks use temperature zero. Engine-only timings are available when reported by the serving runtime.
+
 # Serving runtime profiles
 
 The platform publishes its built-in profiles at `GET /api/admin/runtime-profiles`.
@@ -64,6 +76,6 @@ The platform image builds the UI from source. For local UI builds, run `npm ci` 
 
 ## Kubernetes catalog
 
-Model metadata is stored in namespaced `Model` resources, and benchmark reports in `BenchmarkRun` resources. Model files remain on the artifact volume. View the resources with `kubectl --context kind-inference-lab get models,benchmarkruns -n inference-lab`. Use **Admin → Registered models → Edit metadata** to update the display name, description, source repository or quantization. Playground lists ready deployments and shows read-only details for the selected model. Admin shows deployment readiness by serving profile and CPU and memory reservations by cluster node. Platform developers add a versioned runtime profile in `internal/platform/runtime_profiles.go` and add an operator adapter when a new engine needs one. The Admin page is read-only for profiles.
+Model metadata is stored in namespaced `Model` resources and hosted model files are stored on the artifact volume. View models with `kubectl --context kind-inference-lab get models -n inference-lab`. Use **Admin → Registered models → Edit metadata** to update the display name and description or to update supported hosted model fields. Playground lists ready models. Admin shows deployment readiness by serving profile and CPU and memory reservations by cluster node. Platform developers add a versioned runtime profile in `internal/platform/runtime_profiles.go` and add an operator adapter when a new engine needs one. The Admin page is read-only for profiles.
 
-Benchmark reports in CRs suit this learning lab, not high-volume production telemetry: Kubernetes API objects and etcd have size and scaling limits. The benchmark API exposes the latest 30 runs but does not automatically delete older runs. Back up the cluster and the artifact volume separately.
+Benchmark runs are completed measurements without controller reconciliation. SQLite stores them at `/var/lib/inference-lab/benchmarks.sqlite` on the `benchmark-history` PVC. The history endpoint returns the latest 30 runs and retains older reports in the database. The expanded metrics release clears old benchmark reports once during its first startup. Back up the benchmark PVC alongside the cluster and artifact volume.

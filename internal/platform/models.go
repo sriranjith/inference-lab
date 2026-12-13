@@ -75,6 +75,14 @@ func (s *server) manageModel(w http.ResponseWriter, r *http.Request) {
 		if patch.Description != nil {
 			next.Description = strings.TrimSpace(*patch.Description)
 		}
+		if next.OpenAIModel != "" {
+			if next.Name == "" || patch.Repository != nil || patch.Quantization != nil || patch.Image != nil || patch.Runtime != nil {
+				fail(w, 400, "provide a name and optionally a description for this model")
+				return
+			}
+			s.saveModel(w, r, obj, next)
+			return
+		}
 		if patch.Repository != nil {
 			next.Repository = strings.TrimSpace(*patch.Repository)
 		}
@@ -116,17 +124,7 @@ func (s *server) manageModel(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		obj.Object["spec"] = modelSpec(next)
-		_, err = s.models.Update(r.Context(), obj, metav1.UpdateOptions{})
-		if apierrors.IsConflict(err) {
-			fail(w, 409, "model changed; refresh and retry")
-			return
-		}
-		if err != nil {
-			fail(w, 500, "could not update model")
-			return
-		}
-		output(w, 200, next)
+		s.saveModel(w, r, obj, next)
 	case "DELETE":
 		deployed, artifact, err := s.modelResources(r, id)
 		if err != nil {
@@ -152,4 +150,18 @@ func (s *server) manageModel(w http.ResponseWriter, r *http.Request) {
 		}
 		output(w, 200, map[string]string{"status": "DELETED", "id": id})
 	}
+}
+
+func (s *server) saveModel(w http.ResponseWriter, r *http.Request, obj *unstructured.Unstructured, next model) {
+	obj.Object["spec"] = modelSpec(next)
+	_, err := s.models.Update(r.Context(), obj, metav1.UpdateOptions{})
+	if apierrors.IsConflict(err) {
+		fail(w, 409, "model changed; refresh and retry")
+		return
+	}
+	if err != nil {
+		fail(w, 500, "could not update model")
+		return
+	}
+	output(w, 200, next)
 }

@@ -52,9 +52,8 @@ func parseMetrics(r io.Reader) (map[string]float64, error) {
 }
 func (s *server) runtimeMetrics(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	_, err := s.get(r.Context(), id)
-	if err != nil {
-		fail(w, 404, "model not found")
+	_, ok := s.hostedModel(w, r, id)
+	if !ok {
 		return
 	}
 	state, deployment, err := s.status(r.Context(), id)

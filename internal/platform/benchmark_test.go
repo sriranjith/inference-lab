@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -17,7 +18,14 @@ type roundTrip func(*http.Request) (*http.Response, error)
 func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 func TestBenchmarkStreamingAndPersistence(t *testing.T) {
 	s := testServer(t)
-	_, err := seedModel(s, "bench", "Bench", "org/model", "Q4", "image", "llama-cpp", "")
+	path := filepath.Join(t.TempDir(), "benchmarks.sqlite")
+	store, err := OpenBenchmarkStore(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	s.benchmarks = store
+	_, err = seedModel(s, "bench", "Bench", "org/model", "Q4", "image", "llama-cpp", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,6 +44,15 @@ func TestBenchmarkStreamingAndPersistence(t *testing.T) {
 	if !strings.Contains(w.Body.String(), `"successes":2`) {
 		t.Fatal(w.Body.String())
 	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := OpenBenchmarkStore(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	s.benchmarks = reopened
 	w = httptest.NewRecorder()
 	s.benchmarkHistory(w, httptest.NewRequest("GET", "/", nil))
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"model":"bench"`) {

@@ -8,6 +8,16 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
+func (s *server) modelStatus(ctx context.Context, m model, cfg openAIConfig) (string, *unstructured.Unstructured, error) {
+	if m.OpenAIModel == "" {
+		return s.status(ctx, m.ID)
+	}
+	if cfg.apiKey == "" {
+		return "NOT_READY", nil, nil
+	}
+	return "READY", nil, nil
+}
+
 func (s *server) status(ctx context.Context, id string) (string, *unstructured.Unstructured, error) {
 	d, err := s.deployments.Get(ctx, id, metav1.GetOptions{})
 	if apierrors.IsNotFound(err) {

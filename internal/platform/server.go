@@ -11,26 +11,31 @@ import (
 )
 
 type server struct {
-	lifecycle   sync.Mutex
-	cluster     kubernetes.Interface
-	models      dynamic.ResourceInterface
-	benchmarks  dynamic.ResourceInterface
-	deployments dynamic.ResourceInterface
-	artifacts   dynamic.ResourceInterface
-	namespace   string
-	client      *http.Client
+	lifecycle    sync.Mutex
+	cluster      kubernetes.Interface
+	models       dynamic.ResourceInterface
+	benchmarks   *BenchmarkStore
+	benchmarkRun sync.Mutex
+	deployments  dynamic.ResourceInterface
+	artifacts    dynamic.ResourceInterface
+	namespace    string
+	client       *http.Client
 }
 
 // NewHandler binds the platform API to the namespace and serves the supplied UI.
-func NewHandler(cluster kubernetes.Interface, resources dynamic.Interface, namespace string, assets http.Handler) http.Handler {
+func NewHandler(cluster kubernetes.Interface, resources dynamic.Interface, namespace string, benchmarks *BenchmarkStore, assets http.Handler) http.Handler {
 	s := &server{
 		cluster:     cluster,
 		artifacts:   resources.Resource(inference.ModelArtifact).Namespace(namespace),
 		models:      resources.Resource(inference.Model).Namespace(namespace),
-		benchmarks:  resources.Resource(inference.BenchmarkRun).Namespace(namespace),
+		benchmarks:  benchmarks,
 		deployments: resources.Resource(inference.ModelDeployment).Namespace(namespace),
 		namespace:   namespace,
-		client:      &http.Client{Timeout: 180 * time.Second, Transport: &http.Transport{}},
+		client: &http.Client{
+			Timeout:       180 * time.Second,
+			Transport:     &http.Transport{},
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
 	}
 	return s.routes(assets)
 }
@@ -39,8 +44,15 @@ func (s *server) routes(assets http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
 	mux.HandleFunc("GET /api/catalog/models", s.catalog)
+	mux.HandleFunc("GET /api/catalog/ready", s.readyCatalog)
 	mux.HandleFunc("GET /api/admin/models", s.catalog)
+	mux.HandleFunc("GET /api/admin/session", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.HandleFunc("GET /api/admin/runtime-profiles", listRuntimeProfiles)
+	mux.HandleFunc("GET /api/admin/providers/openai", s.openAISettings)
+	mux.HandleFunc("PATCH /api/admin/providers/openai", s.withLifecycleLock(s.openAISettings))
+	mux.HandleFunc("DELETE /api/admin/providers/openai", s.withLifecycleLock(s.openAISettings))
 	mux.HandleFunc("POST /api/admin/models", s.withLifecycleLock(s.register))
 	mux.HandleFunc("GET /api/admin/models/{id}", s.manageModel)
 	mux.HandleFunc("PATCH /api/admin/models/{id}", s.withLifecycleLock(s.manageModel))

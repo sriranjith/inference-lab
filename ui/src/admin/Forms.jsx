@@ -7,8 +7,14 @@ const modelFields = [
   ['description', 'Description'],
 ];
 
-function ModelFields({value, onChange, registering = false}) {
-  const fields = registering ? [['id', 'Model ID'], ...modelFields] : modelFields;
+function ModelFields({value, onChange, registering = false, external = false}) {
+  const fields = external
+    ? modelFields.filter(([key]) => key === 'name' || key === 'description')
+    : [...modelFields];
+  if (registering) {
+    fields.unshift(['id', 'Model ID']);
+    if (external) fields.splice(2, 0, ['openAIModel', 'OpenAI model ID']);
+  }
   return <div className="form-grid">
     {fields.map(([key, label]) => <label key={key}>
       {label}{key === 'description' && registering ? ' (optional)' : ''}
@@ -27,13 +33,27 @@ function FormActions({onCancel, label, pending, busy, disabled}) {
 
 export function RegisterForm({onSubmit, onCancel, busy}) {
   const [model, setModel] = useState({runtime: 'llama-cpp', quantization: 'Q4_K_M'});
+  const [external, setExternal] = useState(false);
+  function submit(event) {
+    event.preventDefault();
+    const {id, name, description, openAIModel, repository, runtime, quantization} = model;
+    onSubmit(external
+      ? {id, name, description, openAIModel: openAIModel?.trim()}
+      : {id, name, description, repository, runtime, quantization});
+  }
   return <section className="card registration">
     <div className="section-heading">
-      <div><h2>Register a model</h2><p>Save model metadata before preparing an artifact.</p></div>
+      <div><h2>Register a model</h2></div>
       <button className="quiet" aria-label="Close registration form" onClick={onCancel} disabled={busy}>×</button>
     </div>
-    <form onSubmit={event => { event.preventDefault(); onSubmit(model); }}>
-      <label>Artifact format
+    <form onSubmit={submit}>
+      <label>Serving source
+        <select value={external ? 'openai' : 'cluster'} onChange={event => setExternal(event.target.value === 'openai')}>
+          <option value="cluster">Cluster deployment</option>
+          <option value="openai">OpenAI API</option>
+        </select>
+      </label>
+      {!external && <label>Artifact format
         <select value={model.runtime} onChange={event => {
           const runtime = event.target.value;
           setModel({...model, runtime, quantization: runtime === 'vllm' ? 'FP32' : 'Q4_K_M'});
@@ -41,17 +61,18 @@ export function RegisterForm({onSubmit, onCancel, busy}) {
           <option value="llama-cpp">GGUF</option>
           <option value="vllm">Hugging Face snapshot</option>
         </select>
-      </label>
-      <ModelFields value={model} onChange={setModel} registering/>
+      </label>}
+      <ModelFields value={model} onChange={setModel} external={external} registering/>
       <button className="primary" disabled={busy}>{busy ? 'Registering…' : 'Register model'}</button>
     </form>
   </section>;
 }
 
 export function EditForm({item, onSubmit, onCancel, busy, active}) {
+  const external = Boolean(item.model.openAIModel);
   const [model, setModel] = useState(() => {
     const {name, description, repository, quantization} = item.model;
-    return {name, description, repository, quantization};
+    return external ? {name, description} : {name, description, repository, quantization};
   });
   const form = useRef(null);
 
@@ -64,8 +85,8 @@ export function EditForm({item, onSubmit, onCancel, busy, active}) {
   return <form ref={form} tabIndex={-1} className="action-panel"
     onSubmit={event => { event.preventDefault(); onSubmit(model); }}>
     <h3>Edit model metadata</h3>
-    <p>Stop the deployment and delete the artifact before changing the source or quantization.</p>
-    <ModelFields value={model} onChange={setModel}/>
+    {!external && <p>Stop the deployment and delete the artifact before changing the source or quantization.</p>}
+    <ModelFields value={model} onChange={setModel} external={external}/>
     <FormActions onCancel={onCancel} label="Save changes" pending="Saving…" busy={busy}/>
   </form>;
 }

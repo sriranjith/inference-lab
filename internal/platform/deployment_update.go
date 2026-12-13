@@ -61,9 +61,8 @@ func configMap(c *vllmConfig) map[string]interface{} {
 }
 func (s *server) updateDeployment(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	m, err := s.get(r.Context(), id)
-	if err != nil {
-		fail(w, 404, "model not found")
+	m, ok := s.hostedModel(w, r, id)
+	if !ok {
 		return
 	}
 	var cfg deploymentConfig

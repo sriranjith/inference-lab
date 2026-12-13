@@ -1,9 +1,7 @@
 package platform
 
 import (
-	"bytes"
 	"encoding/json"
-	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -11,7 +9,6 @@ import (
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
 func (s *server) listModels(w http.ResponseWriter, r *http.Request) {
@@ -44,39 +41,52 @@ func (s *server) infer(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "catalog unavailable")
 		return
 	}
-	status, deployment, err := s.status(r.Context(), id)
+	cfg, err := s.modelOpenAIConfig(r.Context(), m)
 	if err != nil {
-		fail(w, 503, "Kubernetes unavailable")
+		fail(w, 503, "model status unavailable")
+		return
+	}
+	if m.OpenAIModel != "" && !cfg.visible(r) {
+		fail(w, 404, "model not found")
+		return
+	}
+	status, deployment, err := s.modelStatus(r.Context(), m, cfg)
+	if err != nil {
+		fail(w, 503, "model status unavailable")
 		return
 	}
 	if status != "READY" {
 		fail(w, 503, "model is not ready: "+status)
 		return
 	}
-	var max int
-	if len(body["max_tokens"]) > 0 {
-		if json.Unmarshal(body["max_tokens"], &max) != nil || max < 1 || max > 1024 {
-			fail(w, 400, "max_tokens must be between 1 and 1024")
+	cap := body["max_tokens"]
+	if alternate := body["max_completion_tokens"]; len(alternate) > 0 {
+		if len(cap) > 0 {
+			fail(w, 400, "specify only one token limit")
 			return
 		}
-	} else {
-		body["max_tokens"] = json.RawMessage("256")
+		cap = alternate
 	}
-	body["model"], _ = json.Marshal(runtimeModelName(m, deployment))
-	payload, _ := json.Marshal(body)
-	url := s.runtimeURL(id) + chatCompletionsPath
-	req, err := http.NewRequestWithContext(r.Context(), http.MethodPost, url, bytes.NewReader(payload))
-	if err != nil {
-		fail(w, 500, "invalid request")
+	var max int
+	if len(cap) == 0 {
+		cap = json.RawMessage("256")
+	}
+	if json.Unmarshal(cap, &max) != nil || max < 1 || max > 1024 {
+		fail(w, 400, "token limit must be between 1 and 1024")
 		return
 	}
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := s.client.Do(req)
+	resp, err := s.completion(m, deployment, cfg, body, cap)(r.Context())
 	if err != nil {
 		fail(w, 502, "model server unavailable")
 		return
 	}
 	defer resp.Body.Close()
+	if m.OpenAIModel != "" {
+		var stream bool
+		_ = json.Unmarshal(body["stream"], &stream)
+		writeOpenAICompletion(w, resp, m.ID, stream)
+		return
+	}
 	w.Header().Set("Content-Type", resp.Header.Get("Content-Type"))
 	w.Header().Set("Cache-Control", "no-cache")
 	w.WriteHeader(resp.StatusCode)
@@ -98,17 +108,4 @@ func (s *server) infer(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
-}
-
-const chatCompletionsPath = "/v1/chat/completions"
-
-func (s *server) runtimeURL(modelID string) string {
-	return fmt.Sprintf("http://%s.%s.svc.cluster.local:8080", modelID, s.namespace)
-}
-
-func runtimeModelName(m model, deployment *unstructured.Unstructured) string {
-	if ref, _, _ := unstructured.NestedString(deployment.Object, "spec", "artifactRef"); ref != "" {
-		return m.ID
-	}
-	return m.Repository + ":" + m.Quantization
 }

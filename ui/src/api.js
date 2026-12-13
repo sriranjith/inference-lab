@@ -1,5 +1,6 @@
 const admin = '/api/admin';
 const models = admin + '/models';
+const openAI = admin + '/providers/openai';
 
 async function checkResponse(response) {
   if (response.ok) return response;
@@ -28,9 +29,12 @@ export const api = {
   catalog: signal => json('/api/catalog/models', {signal}),
   profiles: signal => json(admin + '/runtime-profiles', {signal}),
   capacity: signal => json(admin + '/capacity', {signal}),
-  benchmarks: () => json(admin + '/benchmarks'),
+  benchmarks: signal => json(admin + '/benchmarks', {signal}),
   benchmark: body => json(admin + '/benchmarks', {method: 'POST', body}),
   register: body => json(models, {method: 'POST', body}),
+  openAISettings: signal => json(openAI, {signal}),
+  saveOpenAISettings: body => json(openAI, {method: 'PATCH', body}),
+  removeOpenAIKey: () => json(openAI, {method: 'DELETE'}),
 };
 
 export async function streamCompletion(model, prompt, onContent) {
@@ -54,7 +58,8 @@ export async function streamCompletion(model, prompt, onContent) {
     if (!data) return false;
     const chunk = JSON.parse(data);
     if (chunk.error) throw new Error(chunk.error.message || 'Inference failed');
-    const content = chunk.choices?.[0]?.delta?.content;
+    const delta = chunk.choices?.[0]?.delta;
+    const content = delta?.content || delta?.refusal;
     if (content) onContent(content);
     return false;
   }
@@ -63,8 +68,8 @@ export async function streamCompletion(model, prompt, onContent) {
     while (true) {
       const {value, done} = await reader.read();
       if (done) {
-        readLine(buffer);
-        return;
+        if (readLine(buffer)) return;
+        throw new Error('Model response interrupted');
       }
       buffer += value;
       const lines = buffer.split('\n');

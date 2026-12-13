@@ -11,13 +11,8 @@ import (
 
 func (s *server) deployment(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	m, err := s.get(r.Context(), id)
-	if apierrors.IsNotFound(err) {
-		fail(w, 404, "model not found")
-		return
-	}
-	if err != nil {
-		fail(w, 500, "catalog unavailable")
+	m, ok := s.hostedModel(w, r, id)
+	if !ok {
 		return
 	}
 	switch r.Method {

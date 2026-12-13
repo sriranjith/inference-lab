@@ -16,13 +16,8 @@ var artifactRevision = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 
 func (s *server) prepareArtifact(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	m, err := s.get(r.Context(), id)
-	if apierrors.IsNotFound(err) {
-		fail(w, 404, "model not found")
-		return
-	}
-	if err != nil {
-		fail(w, 500, "catalog unavailable")
+	m, ok := s.hostedModel(w, r, id)
+	if !ok {
 		return
 	}
 	var input struct {
@@ -92,11 +87,7 @@ func (s *server) prepareArtifact(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) deleteArtifact(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if _, err := s.get(r.Context(), id); apierrors.IsNotFound(err) {
-		fail(w, 404, "model not found")
-		return
-	} else if err != nil {
-		fail(w, 500, "catalog unavailable")
+	if _, ok := s.hostedModel(w, r, id); !ok {
 		return
 	}
 	artifact, err := s.artifacts.Get(r.Context(), id, metav1.GetOptions{})

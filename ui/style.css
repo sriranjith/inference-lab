@@ -716,3 +716,122 @@ button:disabled {
 .reservation meter.near-capacity::-moz-meter-bar {
   background: #a86b12;
 }
+.benchmark-page {
+  display: grid;
+  gap: 22px;
+}
+.benchmark-page .card,
+.benchmark-results {
+  min-width: 0;
+}
+.benchmark-fields {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  min-width: 0;
+}
+.benchmark-numbers {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.benchmark-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.benchmark-results {
+  margin: 20px 0 16px;
+}
+.benchmark-results > h3 {
+  margin: 22px 0 8px;
+  font-size: 14px;
+}
+.benchmark-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.benchmark-checkbox input {
+  width: auto;
+  margin: 0;
+  accent-color: #6555d8;
+}
+.benchmark-summary {
+  margin-top: 14px;
+}
+.benchmark-summary tbody td {
+  min-width: 100px;
+  font-variant-numeric: tabular-nums;
+}
+.benchmark-metric-detail {
+  display: block;
+  margin-top: 4px;
+  color: #536179;
+  font-weight: 400;
+}
+.benchmark-warning {
+  color: #87520c;
+}
+.benchmark-comparison {
+  background: #f0eefc;
+  border-radius: 8px;
+  padding: 8px 14px;
+  margin-bottom: 12px;
+}
+.benchmark-comparison p {
+  margin: 4px 0;
+  color: #49566c;
+}
+.benchmark-table {
+  overflow-x: auto;
+  border: 1px solid #e5e9f1;
+  border-radius: 8px;
+}
+.benchmark-table table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+}
+.benchmark-table th,
+.benchmark-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid #edf0f5;
+}
+.benchmark-table thead th {
+  color: #49566c;
+  background: #f8f9fd;
+  white-space: nowrap;
+}
+.benchmark-table td:last-child {
+  max-width: 230px;
+  overflow-wrap: anywhere;
+}
+.benchmark-bar {
+  display: flex;
+  min-width: 105px;
+  height: 9px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #edf0f5;
+}
+.benchmark-bar-first {
+  background: #6555d8;
+}
+.benchmark-bar-stream {
+  background: #2874a6;
+}
+.benchmark-bar-error {
+  background: #b5463d;
+}
+.benchmark-saved-prompt {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 380px) {
+  .benchmark-numbers {
+    grid-template-columns: 1fr;
+  }
+}

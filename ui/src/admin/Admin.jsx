@@ -3,6 +3,7 @@ import {api, modelRequest} from '../api';
 import {refreshInterval} from '../useCatalog';
 import {DeploymentForm, EditForm, PrepareForm, RegisterForm} from './Forms';
 import {ModelCard} from './ModelCard';
+import {OpenAISettings} from './OpenAISettings';
 import {ClusterCapacity, RuntimeStatus} from './Operations';
 
 function useOperations(active) {
@@ -117,9 +118,10 @@ export function Admin({active, catalog, registering, onRegisterChange, editReque
   const counts = [
     ['Registered models', items.length],
     ['Artifacts ready', items.filter(item => item.artifactStatus === 'READY').length],
-    ['Deployments ready', items.filter(item => item.status === 'READY').length],
+    ['Models ready', items.filter(item => item.status === 'READY').length],
   ];
   return <>
+    {active && <OpenAISettings busy={busy} perform={perform}/>}
     <RuntimeStatus profiles={profiles} items={items} catalogAvailable={available}/>
     <ClusterCapacity capacity={capacity}/>
     <div className="overview">{counts.map(([label, count]) => <div key={label}>
@@ -134,7 +136,7 @@ export function Admin({active, catalog, registering, onRegisterChange, editReque
     {catalog.items === null && !catalog.error && <div className="card empty-state">Loading models…</div>}
     {available && items.length === 0 && <div className="card empty-state">
       <strong>No models yet</strong>
-      <p>Register a model to start preparing an artifact.</p>
+      <p>Register a model to make it available for inference.</p>
       {!registering && <button onClick={() => onRegisterChange(true)}>Register model</button>}
     </div>}
     <div className="model-list">

@@ -237,7 +237,7 @@ func (l lab) install(ctx context.Context) error {
 		}
 	}
 	crds := []string{"crd/modeldeployments.inference.local", "crd/models.inference.local",
-		"crd/benchmarkruns.inference.local", "crd/modelartifacts.inference.local"}
+		"crd/modelartifacts.inference.local"}
 	if err := runCommand(l.kube(ctx, append([]string{"wait", "--for=condition=Established", "--timeout=120s"}, crds...)...)); err != nil {
 		return err
 	}

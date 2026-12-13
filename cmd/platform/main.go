@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"os"
@@ -29,9 +30,27 @@ func main() {
 	if namespace == "" {
 		namespace = "inference-lab"
 	}
+	dbPath := os.Getenv("INFERENCE_LAB_BENCHMARK_DB")
+	if dbPath == "" {
+		dbPath = "/var/lib/inference-lab/benchmarks.sqlite"
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	store, err := platform.OpenBenchmarkStore(ctx, dbPath)
+	cancel()
+	if err != nil {
+		log.Fatal(err)
+	}
+	handler := platform.NewHandler(cluster, resources, namespace, store, http.FileServer(http.Dir("/app/ui")))
+	origin, adminKey := os.Getenv("INFERENCE_LAB_PUBLIC_ORIGIN"), os.Getenv("INFERENCE_LAB_ADMIN_KEY")
+	if origin != "" || adminKey != "" {
+		handler, err = platform.PublicHandler(handler, origin, adminKey)
+		if err != nil {
+			log.Fatal(err)
+		}
+	}
 	server := &http.Server{
 		Addr:              ":8080",
-		Handler:           platform.NewHandler(cluster, resources, namespace, http.FileServer(http.Dir("/app/ui"))),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	log.Print("platform listening on :8080")

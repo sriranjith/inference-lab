@@ -6,19 +6,22 @@ title: Inference Lab
 
 Learn how to serve, operate, and benchmark open-weight language models on a local Kubernetes cluster.
 
-[GitHub repository](https://github.com/sriranjith/inference-lab) · [Download the latest release](https://github.com/sriranjith/inference-lab/releases/latest)
+[GitHub repository](https://github.com/sriranjith/inference-lab)
 
 ## Run the lab
 
-Start Docker with Linux containers, download the release for your operating system and CPU, and extract it. On Windows, use the Linux archive from WSL2 with Docker integration. Keep the bundled `tools` directory next to the launcher. From the extracted folder, run:
+Install the prerequisites and run the lab from the repository:
 
 ```sh
-./inference-lab up
+make cluster
+make install
+make sample
+make platform-up
 ```
 
-When the launcher reports that the Playground is ready, open [the local Playground](http://127.0.0.1:8081). The launcher starts a kind cluster and verifies that the starter model can stream a response.
+Open [the local Playground](http://127.0.0.1:8081) while the port-forward is running. The starter model may take several minutes to download.
 
-[Packaged release instructions](https://github.com/sriranjith/inference-lab#run-a-packaged-release) · [Build from source](https://github.com/sriranjith/inference-lab#build-from-source)
+[Prerequisites and setup](https://github.com/sriranjith/inference-lab#build-from-source)
 
 ## Architecture
 

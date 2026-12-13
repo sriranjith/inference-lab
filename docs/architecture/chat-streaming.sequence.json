@@ -28,7 +28,7 @@
       "type": "backend",
       "label": "Kubernetes API",
       "sublabel": "Custom resources",
-      "explanation": "The API stores Model, ModelArtifact, ModelDeployment, and BenchmarkRun resources. See config/catalog.yaml, config/crd.yaml, and config/artifact.yaml."
+      "explanation": "The API stores Model, ModelArtifact and ModelDeployment resources. See config/catalog.yaml, config/crd.yaml, and config/artifact.yaml."
     },
     {
       "id": "service",

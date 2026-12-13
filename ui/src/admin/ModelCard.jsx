@@ -39,6 +39,26 @@ function Failure({title, message}) {
 
 export function ModelCard({item, metrics, busy, onAction, children}) {
   const {model, status, artifactStatus, artifact, artifactSpec, deploymentSpec, deploymentMessage} = item;
+  if (model.openAIModel) {
+    return <article className="model-card">
+      <div className="model-top">
+        <div className="model-identity">
+          <span className="model-icon" aria-hidden="true">◇</span>
+          <div>
+            <h2>{model.name}</h2>
+            <div className="model-id">{model.id} · OpenAI API · {model.openAIModel}</div>
+          </div>
+        </div>
+        <div className="model-actions">
+          <Badge value={status}/>
+          <button disabled={busy} onClick={() => onAction('edit')}>Edit metadata</button>
+          <button disabled={busy} onClick={() => onAction('delete')}>Delete model</button>
+        </div>
+      </div>
+      {status === 'NOT_READY' && <p className="hint">Add an API key in OpenAI settings.</p>}
+      {children}
+    </article>;
+  }
   const deployed = ['READY', 'DEPLOYING', 'NOT_READY', 'FAILED'].includes(status);
   const notDeployed = status === 'NOT_DEPLOYED';
   const canPrepare = ['REGISTERED', 'FAILED'].includes(artifactStatus);

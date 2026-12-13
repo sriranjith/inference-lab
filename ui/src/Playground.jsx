@@ -29,7 +29,7 @@ export function Playground({selection, selectedModel, prompt, setPrompt, onAdmin
         <ModelSelect {...selection}/>
         {selection.available && selection.models.length === 0 &&
           <div className="playground-empty">
-            <p>Deploy a model in Admin once its artifact is ready.</p>
+            <p>Make a model available in Admin to start generating responses.</p>
             <button type="button" onClick={onAdmin}>Go to Admin</button>
           </div>}
         {selectedModel && <ModelDetails key={selectedModel.model.id} item={selectedModel}
