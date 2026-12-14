@@ -12,6 +12,7 @@ const labels = {
   DELETING: 'Deleting',
   NOT_READY: 'Not ready',
   CORDONED: 'Unschedulable',
+  SUSPENDED: 'Unloaded',
 };
 
 export function Badge({value = 'UNKNOWN'}) {

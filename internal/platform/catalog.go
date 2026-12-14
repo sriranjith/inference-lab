@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -36,13 +37,15 @@ func (s *server) get(ctx context.Context, id string) (model, error) {
 }
 
 type catalogEntry struct {
-	Model             model          `json:"model"`
-	Status            string         `json:"status"`
-	DeploymentMessage string         `json:"deploymentMessage"`
-	DeploymentSpec    map[string]any `json:"deploymentSpec"`
-	ArtifactStatus    string         `json:"artifactStatus"`
-	Artifact          map[string]any `json:"artifact"`
-	ArtifactSpec      map[string]any `json:"artifactSpec"`
+	Model              model          `json:"model"`
+	Status             string         `json:"status"`
+	DeploymentMessage  string         `json:"deploymentMessage"`
+	DeploymentSpec     map[string]any `json:"deploymentSpec"`
+	DynamicLoading     bool           `json:"dynamicLoading"`
+	DynamicIdleSeconds int            `json:"dynamicIdleSeconds,omitempty"`
+	ArtifactStatus     string         `json:"artifactStatus"`
+	Artifact           map[string]any `json:"artifact"`
+	ArtifactSpec       map[string]any `json:"artifactSpec"`
 }
 
 func (s *server) catalog(w http.ResponseWriter, r *http.Request) {
@@ -68,6 +71,8 @@ func (s *server) catalog(w http.ResponseWriter, r *http.Request) {
 		status, deployment, _ := s.modelStatus(r.Context(), m, cfg)
 		entry := catalogEntry{Model: m, Status: status}
 		if deployment != nil {
+			entry.DynamicLoading = dynamicEnabled(deployment)
+			entry.DynamicIdleSeconds, _ = strconv.Atoi(deployment.GetAnnotations()[dynamicIdle])
 			entry.DeploymentMessage, _ = readyCondition(deployment)["message"].(string)
 			entry.DeploymentSpec, _, _ = unstructured.NestedMap(deployment.Object, "spec")
 		}

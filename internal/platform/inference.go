@@ -1,11 +1,14 @@
 package platform
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log"
 	"net/http"
 	"sort"
+	"time"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -55,7 +58,7 @@ func (s *server) infer(w http.ResponseWriter, r *http.Request) {
 		fail(w, 503, "model status unavailable")
 		return
 	}
-	if status != "READY" {
+	if status != "READY" && !dynamicEnabled(deployment) {
 		fail(w, 503, "model is not ready: "+status)
 		return
 	}
@@ -75,8 +78,40 @@ func (s *server) infer(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "token limit must be between 1 and 1024")
 		return
 	}
+	if dynamicEnabled(deployment) {
+		release, err := s.acquireDynamic(r.Context(), id)
+		if err != nil {
+			fail(w, 503, "could not start model")
+			return
+		}
+		defer release()
+		for {
+			status, deployment, err = s.status(r.Context(), id)
+			if err != nil {
+				fail(w, 503, "model status unavailable")
+				return
+			}
+			if status == "READY" {
+				break
+			}
+			if status == "FAILED" || status == "STOPPING" || status == "NOT_DEPLOYED" {
+				fail(w, 503, "model failed to load: "+status)
+				return
+			}
+			select {
+			case <-r.Context().Done():
+				fail(w, 504, "timed out waiting for model to load")
+				return
+			case <-time.After(2 * time.Second):
+			}
+		}
+	}
 	resp, err := s.completion(m, deployment, cfg, body, cap)(r.Context())
 	if err != nil {
+		if errors.Is(r.Context().Err(), context.DeadlineExceeded) {
+			fail(w, 504, "inference deadline exceeded")
+			return
+		}
 		fail(w, 502, "model server unavailable")
 		return
 	}

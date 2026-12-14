@@ -33,19 +33,38 @@ metadata:
   namespace: inference-lab
 type: Opaque
 ---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: inference-gateway
+  namespace: inference-lab
+type: Opaque
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: platform-api
   namespace: inference-lab
 rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [services, persistentvolumeclaims, events]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [list]
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [get, list, create, update]
   - apiGroups: [inference.local]
     resources: [modeldeployments, modelartifacts, models]
     verbs: [get, list, create, update, delete]
   - apiGroups: [""]
     resources: [secrets]
-    resourceNames: [inference-openai]
-    verbs: [get, patch]
+    resourceNames: [inference-openai, inference-gateway]
+    verbs: [get, patch, update]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -103,6 +122,12 @@ spec:
             - name: POD_NAMESPACE
               valueFrom:
                 fieldRef: {fieldPath: metadata.namespace}
+            - name: INFERENCE_GATEWAY_CONFIG
+              valueFrom:
+                secretKeyRef:
+                  name: inference-gateway
+                  key: config.json
+                  optional: true
           volumeMounts:
             - name: benchmark-history
               mountPath: /var/lib/inference-lab

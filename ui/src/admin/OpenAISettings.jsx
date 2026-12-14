@@ -38,8 +38,8 @@ export function OpenAISettings({busy, perform}) {
     });
   }
 
-  return <details className="card">
-    <summary>OpenAI settings</summary>
+  return <section className="card settings-card">
+    <h2>OpenAI settings</h2>
     {settings === undefined && <p role="status">Loading settings…</p>}
     {settings === null && <p role="status">OpenAI settings are unavailable.</p>}
     {settings && <form onSubmit={save}>
@@ -59,5 +59,5 @@ export function OpenAISettings({busy, perform}) {
         <button className="button-primary" disabled={busy}>Save settings</button>
       </div>
     </form>}
-  </details>;
+  </section>;
 }

@@ -30,6 +30,7 @@ func main() {
 	if namespace == "" {
 		namespace = "inference-lab"
 	}
+	go platform.RunDynamicLoadingController(context.Background(), resources, namespace)
 	dbPath := os.Getenv("INFERENCE_LAB_BENCHMARK_DB")
 	if dbPath == "" {
 		dbPath = "/var/lib/inference-lab/benchmarks.sqlite"
@@ -41,6 +42,10 @@ func main() {
 		log.Fatal(err)
 	}
 	handler := platform.NewHandler(cluster, resources, namespace, store, http.FileServer(http.Dir("/app/ui")))
+	handler, err = platform.WithManagedGateway(handler, os.Getenv("INFERENCE_GATEWAY_CONFIG"), cluster, namespace)
+	if err != nil {
+		log.Fatalf("invalid gateway configuration: %v", err)
+	}
 	origin, adminKey := os.Getenv("INFERENCE_LAB_PUBLIC_ORIGIN"), os.Getenv("INFERENCE_LAB_ADMIN_KEY")
 	if origin != "" || adminKey != "" {
 		handler, err = platform.PublicHandler(handler, origin, adminKey)

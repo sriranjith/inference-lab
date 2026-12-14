@@ -62,3 +62,12 @@ func TestSummarizeUsesOnlyPairedCacheCounts(t *testing.T) {
 		t.Fatalf("unexpected cache summary: %+v", result)
 	}
 }
+
+func TestMeasureClassifiesTimeouts(t *testing.T) {
+	result := measure(t.Context(), func(context.Context) (*http.Response, error) {
+		return nil, context.DeadlineExceeded
+	})
+	if result.ErrorKind != "timeout" || result.Error == "" {
+		t.Fatalf("expected timeout classification, got %+v", result)
+	}
+}

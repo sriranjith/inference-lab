@@ -7,7 +7,7 @@ export function ModelSelect({models, selected, onChange, available, loading}) {
       {models.length === 0 && <option value="" disabled>
         {loading ? 'Loading models…' : available ? 'No models ready' : 'Catalog unavailable'}
       </option>}
-      {models.map(({model}) => <option key={model.id} value={model.id}>{model.name}</option>)}
+      {models.map(({model, status}) => <option key={model.id} value={model.id}>{model.name}{status === 'SUSPENDED' ? ' (loads on request)' : status === 'DEPLOYING' ? ' (loading)' : ''}</option>)}
     </select>
   </label>;
 }

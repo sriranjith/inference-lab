@@ -5,8 +5,10 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
+	"net"
 	"net/http"
 	"sort"
 	"strings"
@@ -15,12 +17,17 @@ import (
 )
 
 type Input struct {
-	Model       string `json:"model"`
-	Requests    int    `json:"requests"`
-	Concurrency int    `json:"concurrency"`
-	MaxTokens   int    `json:"maxTokens"`
-	Prompt      string `json:"prompt"`
-	BypassCache bool   `json:"bypassCache"`
+	Route          string  `json:"route,omitempty"`
+	Model          string  `json:"model"`
+	Requests       int     `json:"requests"`
+	Concurrency    int     `json:"concurrency"`
+	MaxTokens      int     `json:"maxTokens"`
+	Prompt         string  `json:"prompt"`
+	BypassCache    bool    `json:"bypassCache"`
+	ExperimentID   string  `json:"experimentId,omitempty"`
+	ExperimentName string  `json:"experimentName,omitempty"`
+	TTFTSLOMs      float64 `json:"ttftSloMs,omitempty"`
+	TPOTSLOMs      float64 `json:"tpotSloMs,omitempty"`
 }
 
 type Sample struct {
@@ -35,6 +42,7 @@ type Sample struct {
 	Decode         *float64 `json:"decodeMs"`
 	FinishReason   string   `json:"finishReason,omitempty"`
 	Error          string   `json:"error,omitempty"`
+	ErrorKind      string   `json:"errorKind,omitempty"`
 }
 
 type Result struct {
@@ -92,7 +100,13 @@ func Run(ctx context.Context, send func(context.Context) (*http.Response, error)
 		}()
 	}
 	for i := range results {
-		queue <- i
+		select {
+		case queue <- i:
+		case <-ctx.Done():
+			close(queue)
+			wg.Wait()
+			return Result{}, ctx.Err()
+		}
 	}
 	close(queue)
 	wg.Wait()
@@ -165,6 +179,12 @@ func measure(ctx context.Context, send func(context.Context) (*http.Response, er
 	err := readStream(ctx, send, start, &result)
 	if err != nil {
 		result.Error = err.Error()
+		var networkError net.Error
+		if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &networkError) && networkError.Timeout()) {
+			result.ErrorKind = "timeout"
+		} else {
+			result.ErrorKind = "error"
+		}
 		result.Latency = milliseconds(time.Since(start))
 	}
 	return result

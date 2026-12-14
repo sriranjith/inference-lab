@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useState} from 'react';
 import {Badge} from '../Badge';
 
 const artifactDetails = {
@@ -37,7 +37,21 @@ function Failure({title, message}) {
   return <div className="failure" role="status"><strong>{title}</strong><span>{message}</span></div>;
 }
 
-export function ModelCard({item, metrics, busy, onAction, children}) {
+function DynamicLoading({item, busy, onChange}) {
+  const [idle, setIdle] = useState(item.dynamicIdleSeconds || 300);
+  const enabled = item.dynamicLoading;
+  return <details className="engine-details"><summary>Dynamic loading · {enabled ? 'On' : 'Off'}</summary>
+    <p className="hint">Unload this workload after inactivity and load it when requested through the gateway. Cold starts can take several minutes. Prepared files remain available.</p>
+    <form onSubmit={event => { event.preventDefault(); onChange({enabled: true, idleSeconds: Number(idle)}); }}>
+      <label>Idle timeout (seconds)<input type="number" min="60" max="86400" value={idle} onChange={event => setIdle(event.target.value)} required disabled={busy}/></label>
+      <button disabled={busy}>{enabled ? 'Update timeout' : 'Enable dynamic loading'}</button>
+      {enabled && <button type="button" disabled={busy} onClick={() => onChange({enabled: false})}>Disable and load model</button>}
+    </form>
+    <p className="hint">Use the gateway for all traffic to this model. Direct runtime traffic is not tracked. Disable dynamic loading to change deployment resources.</p>
+  </details>;
+}
+
+export function ModelCard({item, metrics, busy, onAction, onDynamicChange, children}) {
   const {model, status, artifactStatus, artifact, artifactSpec, deploymentSpec, deploymentMessage} = item;
   if (model.openAIModel) {
     return <article className="model-card">
@@ -59,7 +73,7 @@ export function ModelCard({item, metrics, busy, onAction, children}) {
       {children}
     </article>;
   }
-  const deployed = ['READY', 'DEPLOYING', 'NOT_READY', 'FAILED'].includes(status);
+  const deployed = ['READY', 'DEPLOYING', 'NOT_READY', 'FAILED', 'SUSPENDED'].includes(status);
   const notDeployed = status === 'NOT_DEPLOYED';
   const canPrepare = ['REGISTERED', 'FAILED'].includes(artifactStatus);
   const readyArtifact = artifactStatus === 'READY';
@@ -119,6 +133,7 @@ export function ModelCard({item, metrics, busy, onAction, children}) {
       </div>
     </div>
     {metrics && runtime === 'vllm' && status === 'READY' && <Metrics metrics={metrics}/>}
+    {deploymentSpec && ['vllm', 'sglang'].includes(runtime) && <DynamicLoading key={model.id} item={item} busy={busy} onChange={onDynamicChange}/>}
     {status === 'FAILED' && deploymentMessage && <Failure title="Deployment needs attention" message={deploymentMessage}/>}
     {artifactStatus === 'FAILED' && artifact?.message && <Failure title="Preparation failed" message={artifact.message}/>}
     {children}

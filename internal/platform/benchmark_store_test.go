@@ -33,7 +33,7 @@ func TestBenchmarkStoreClearsOldReportsOnce(t *testing.T) {
 	if err != nil || len(items) != 0 {
 		t.Fatalf("old reports were retained: %s, %v", items, err)
 	}
-	if err := store.save(ctx, "new", "2026-12-13", map[string]string{"id": "new"}); err != nil {
+	if _, err := store.save(ctx, "new", "2026-12-13", map[string]string{"id": "new"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Close(); err != nil {
@@ -45,7 +45,7 @@ func TestBenchmarkStoreClearsOldReportsOnce(t *testing.T) {
 	}
 	defer reopened.Close()
 	items, err = reopened.recent(ctx)
-	if err != nil || len(items) != 1 || string(items[0]) != `{"id":"new"}` {
+	if err != nil || len(items) != 1 || string(items[0]) != `{"id":"new","runNumber":1}` {
 		t.Fatalf("new report was not retained: %s, %v", items, err)
 	}
 }

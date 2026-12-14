@@ -1,40 +1,87 @@
 import React from 'react';
 
+const percentiles = ['50', '90', '95', '99'];
 const metrics = [
   {title: 'Latency', rows: [
-    {key: 'p50TtftMs', label: 'TTFT (p50)', unit: 'ms', detail: 'Request start to first visible text. A chunk may contain several tokens.'},
-    {key: 'p95TtftMs', label: 'TTFT (p95)', unit: 'ms'},
-    {key: 'p50LatencyMs', label: 'End-to-end latency (p50)', unit: 'ms', detail: 'Request start through the stream completion marker.'},
-    {key: 'p95LatencyMs', label: 'End-to-end latency (p95)', unit: 'ms'},
-    {key: 'p50TpotMs', label: 'Time per output token (p50)', unit: 'ms', detail: 'Time between first and last text chunks divided by output tokens minus one.'},
-    {key: 'p95TpotMs', label: 'Time per output token (p95)', unit: 'ms'},
-    {key: 'p50PrefillMs', label: 'Engine prefill (p50)', unit: 'ms', detail: 'Prompt evaluation time reported by the runtime.'},
-    {key: 'p50DecodeMs', label: 'Engine decode (p50)', unit: 'ms', detail: 'Generation time reported by the runtime.'},
+    ...[['ttftMs', 'TTFT'], ['tpotMs', 'TPOT / average ITL'], ['latencyMs', 'End-to-end latency']].flatMap(([field, label]) => percentiles.map(p => ({
+      key: field + p, label: `${label} (p${p})`, unit: 'ms',
+      detail: field === 'ttftMs' ? 'First visible content, which may contain multiple tokens.' : field === 'tpotMs' ? 'Percentile across per-request averages; not per-token ITL percentiles.' : 'Through the stream completion marker.',
+      calculate: run => percentile(run, field, Number(p)),
+    }))),
+    {key: 'queue', label: 'Scheduler queueing delay', detail: 'Not reported by the benchmark stream.'},
+    {key: 'p50PrefillMs', label: 'Engine prefill (p50)', unit: 'ms'},
+    {key: 'p50DecodeMs', label: 'Engine decode (p50)', unit: 'ms'},
+  ]},
+  {title: 'Additional latency', rows: [
+    {key: 'queue', label: 'Scheduler queueing delay', detail: 'Not reported by the benchmark stream.'},
+    {key: 'p50PrefillMs', label: 'Engine prefill (p50)', unit: 'ms'},
+    {key: 'p50DecodeMs', label: 'Engine decode (p50)', unit: 'ms'},
+  ]},
+  {title: 'Throughput', rows: [
+    {key: 'outputTokensPerSecond', label: 'System output throughput', unit: 'tok/s', detail: 'Successful output tokens divided by measured run duration.'},
+    {key: 'perUser', label: 'Per-request output throughput (mean)', unit: 'tok/s', detail: 'Mean of 1,000 / TPOT in milliseconds for requests with measurable TPOT.', calculate: run => mean(successful(run).map(sample => sample.tpotMs > 0 ? 1000 / sample.tpotMs : null))},
+    {key: 'totalTps', label: 'Total input + output throughput', unit: 'tok/s', detail: 'Successful input and output tokens divided by measured duration. Requires complete usage.', calculate: totalThroughput},
+    {key: 'requestsPerSecond', label: 'Request throughput', unit: 'req/s', detail: 'Successful requests per measured second, including time spent on failures.'},
+  ]},
+  {title: 'Efficiency and hardware', rows: [
+    {key: 'goodput', label: 'Goodput at this concurrency', unit: 'req/s', detail: 'Successful requests meeting both per-request SLOs per measured second. This is not the maximum across concurrency levels.', calculate: goodput},
+    {key: 'cacheHitPercent', label: 'Prefix cache hit rate', unit: '%', deltaUnit: 'pp', detail: 'Cached tokens divided by input tokens for requests with paired cache data.'},
+    {key: 'kvUtil', label: 'KV cache utilization', detail: 'GPU KV block utilization is not collected.'},
+    {key: 'mfu', label: 'Model FLOPs utilization (MFU)', detail: 'FLOPs and theoretical device peak are not collected.'},
+    {key: 'mbu', label: 'Memory bandwidth utilization (MBU)', detail: 'Device bandwidth and peak HBM bandwidth are not collected.'},
+    {key: 'vram', label: 'Peak VRAM usage', detail: 'GPU memory telemetry is not collected.'},
+  ]},
+  {title: 'Cost and reliability', rows: [
+    {key: 'cost', label: 'Cost per 1M tokens', detail: 'Infrastructure pricing is not configured.'},
+    {key: 'power', label: 'Tokens per watt', detail: 'Power or energy telemetry is not collected.'},
+    {key: 'errorRate', label: 'Error rate', unit: '%', detail: 'All failed measured requests, including known timeouts.', calculate: run => run.samples?.length ? 100 * run.samples.filter(s => s.error).length / run.samples.length : null},
+    {key: 'timeoutRate', label: 'Timeout rate', unit: '%', detail: 'Known timeouts divided by measured requests. Older runs may not classify errors.', calculate: timeoutRate},
+    {key: 'dropped', label: 'Dropped request rate', detail: 'Dropped requests cannot be distinguished reliably from other failures.'},
   ]},
   {title: 'Tokens and prefix cache', rows: [
     {key: 'inputTokens', label: 'Input tokens / request', count: true},
     {key: 'outputTokens', label: 'Output tokens / request', count: true},
     {key: 'cachedTokens', label: 'Cached input tokens / request', count: true},
     {key: 'uncachedTokens', label: 'Uncached input tokens / request', count: true},
-    {key: 'cacheHitPercent', label: 'Input token cache reuse', unit: '%', deltaUnit: 'pp', detail: 'Cached tokens divided by input tokens from requests with cache data.'},
-  ]},
-  {title: 'Throughput', rows: [
-    {key: 'outputTokensPerSecond', label: 'Output token throughput', unit: 'tok/s', detail: 'Successful output tokens across all workers per measured second.'},
-    {key: 'requestsPerSecond', label: 'Request throughput', unit: 'req/s', detail: 'Successful requests per measured second, including time spent on failed attempts.'},
   ]},
 ];
 
+function successful(run) { return (run?.samples || []).filter(s => !s.error); }
+function mean(values) {
+  const valid = values.filter(Number.isFinite);
+  return valid.length ? valid.reduce((a, b) => a + b, 0) / valid.length : null;
+}
+function percentile(run, field, p) {
+  const values = successful(run).map(s => s[field]).filter(Number.isFinite).sort((a, b) => a - b);
+  return values.length ? values[Math.ceil(values.length * p / 100) - 1] : null;
+}
+function totalThroughput(run) {
+  if (!run?.successes || !(run.durationSeconds > 0) || run.inputTokens?.samples !== run.successes || run.outputTokens?.samples !== run.successes) return null;
+  return (run.inputTokens.total + run.outputTokens.total) / run.durationSeconds;
+}
+function goodput(run) {
+  if (!(run?.ttftSloMs > 0 && run?.tpotSloMs > 0 && run.durationSeconds > 0)) return null;
+  const samples = successful(run);
+  if (samples.some(s => !Number.isFinite(s.tpotMs) || !Number.isFinite(s.ttftMs))) return null;
+  return samples.filter(s => s.ttftMs <= run.ttftSloMs && s.tpotMs <= run.tpotSloMs).length / run.durationSeconds;
+}
+function timeoutRate(run) {
+  if (!run?.samples?.length || run.samples.some(s => s.error && !s.errorKind)) return null;
+  return 100 * run.samples.filter(s => s.errorKind === 'timeout').length / run.samples.length;
+}
 function metricValue(run, metric) {
-  const result = run?.[metric.key];
+  if (!run) return null;
+  if (metric.calculate) return metric.calculate(run);
+  const result = run[metric.key];
   if (metric.count) return result?.samples ? result.total / result.samples : null;
   return result;
 }
 
 function MetricsTable({run, baseline, group}) {
-  return <div className="benchmark-table benchmark-summary" role="region" aria-label={group.title} tabIndex="0">
+  return <section className="benchmark-metric-group"><h3>{group.title}</h3><div className="benchmark-table benchmark-summary" role="region" aria-label={group.title} tabIndex="0">
     <table>
       <thead><tr>
-        <th scope="col">{group.title}</th><th scope="col">Selected run</th>
+        <th scope="col">Metric</th><th scope="col">Selected run</th>
         {baseline && <><th scope="col">Baseline</th><th scope="col">Change</th></>}
       </tr></thead>
       <tbody>{group.rows.map(metric => {
@@ -42,24 +89,28 @@ function MetricsTable({run, baseline, group}) {
         const prior = metricValue(baseline, metric);
         const change = Number.isFinite(current) && Number.isFinite(prior) ? current - prior : null;
         return <tr key={metric.key}>
-          <th scope="row">{metric.label}{metric.detail && <span className="benchmark-metric-detail">{metric.detail}</span>}</th>
-          <td>{value(current, metric.unit)}
-            {metric.count && run[metric.key].samples > 0 && <span className="benchmark-metric-detail">
-              {value(run[metric.key].total)} total · {run[metric.key].samples}/{run.successes} reported
-            </span>}
-          </td>
+          <th scope="row">{metric.label}</th>
+          <td>{value(current, metric.unit)}</td>
           {baseline && <>
-            <td>{value(prior, metric.unit)}
-              {metric.count && baseline[metric.key].samples > 0 && <span className="benchmark-metric-detail">
-                {value(baseline[metric.key].total)} total · {baseline[metric.key].samples}/{baseline.successes} reported
-              </span>}
-            </td>
+            <td>{value(prior, metric.unit)}</td>
             <td>{change > 0 && '+'}{value(change, metric.deltaUnit ?? metric.unit)}</td>
           </>}
         </tr>;
       })}</tbody>
     </table>
-  </div>;
+  </div></section>;
+}
+
+function LatencyTable({run, baseline}) {
+  return <section className="benchmark-metric-group"><h3>Latency percentiles</h3>
+    <div className="benchmark-table benchmark-summary" role="region" aria-label="Latency percentiles" tabIndex="0">
+      <table><thead><tr><th scope="col">Metric</th>{percentiles.map(p => <th scope="col" key={p}>p{p}</th>)}</tr></thead>
+        <tbody>{[['ttftMs', 'TTFT'], ['tpotMs', 'TPOT / average ITL'], ['latencyMs', 'End-to-end']].map(([field, label]) =>
+          <React.Fragment key={field}><tr><th scope="row">{label}</th>{percentiles.map(p => <td key={p}>{value(percentile(run, field, Number(p)), 'ms')}</td>)}</tr>
+          {baseline && <tr className="benchmark-baseline-row"><th scope="row">{label} · baseline</th>{percentiles.map(p => <td key={p}>{value(percentile(baseline, field, Number(p)), 'ms')}</td>)}</tr>}</React.Fragment>)}</tbody>
+      </table>
+    </div>
+  </section>;
 }
 
 function value(number, unit = '') {
@@ -67,12 +118,14 @@ function value(number, unit = '') {
 }
 
 export function runLabel(run) {
-  return run.model + ' · ' + new Date(run.timestamp).toLocaleString() + ' · concurrency ' + run.concurrency;
+  return runName(run) + ' · ' + run.model + ' · ' + new Date(run.timestamp).toLocaleString() + ' · concurrency ' + run.concurrency;
 }
+
+export function runName(run) { return run.runNumber ? 'Run ' + run.runNumber : 'Run ' + run.id.replace(/^run-/, ''); }
 
 function workloadDifferences(run, baseline) {
   const fields = [
-    ['model', 'model'], ['prompt', 'prompt'], ['requests', 'request count'], ['concurrency', 'concurrency'],
+    ['model', 'model'], ['route', 'measurement path'], ['prompt', 'prompt'], ['requests', 'request count'], ['concurrency', 'concurrency'],
     ['maxTokens', 'output cap'], ['temperature', 'temperature'], ['bypassCache', 'prefix cache mode'], ['runtimeImage', 'runtime image'], ['deployment', 'deployment spec'],
     ['deploymentUID', 'deployment identity'], ['deploymentGeneration', 'deployment generation'],
     ['artifactSpec', 'artifact source'], ['artifact', 'prepared artifact'],
@@ -131,21 +184,30 @@ function RequestSamples({run}) {
 export function BenchmarkResults({run, baseline}) {
   const differences = baseline ? workloadDifferences(run, baseline) : [];
   return <div className="benchmark-results">
-    <p>{run.successes} / {run.requests} succeeded · {run.errors} failed · {value(run.durationSeconds, 's')} measured</p>
+    <dl className="run-summary">
+      <div><dt>Requests succeeded</dt><dd>{run.successes} / {run.requests}</dd></div>
+      <div><dt>p95 time to first token</dt><dd>{value(percentile(run, 'ttftMs', 95), 'ms')}</dd></div>
+      <div><dt>Output throughput</dt><dd>{value(run.outputTokensPerSecond, 'tok/s')}</dd></div>
+      <div><dt>Measured duration</dt><dd>{value(run.durationSeconds, 's')}</dd></div>
+    </dl>
+    {run.errors > 0 && <p className="benchmark-warning">{run.errors} {run.errors === 1 ? 'request failed' : 'requests failed'}. See individual requests for details.</p>}
     {baseline && <div className="benchmark-comparison">
       <p>{baseline.successes} / {baseline.requests} baseline requests succeeded. {differences.length
         ? 'Settings that differ: ' + differences.join(', ') + '.'
         : 'Recorded workload and deployment settings match.'}</p>
     </div>}
-    {metrics.map(group => <MetricsTable key={group.title} run={run} baseline={baseline} group={group}/>)}
-    {run.successes > 0 && run.successes < 20 && <p className="benchmark-warning">
-      The selected run has fewer than 20 successful samples. Its p95 is the slowest successful request.
-    </p>}
-    {baseline && baseline.successes > 0 && baseline.successes < 20 && <p className="hint">
-      The baseline has fewer than 20 successful samples. Its p95 estimates are sensitive to slow requests.
-    </p>}
-    <p className="hint">Decode coverage {run.tpotSamples} / {run.successes} successful requests. The estimate needs usage with multiple output tokens, separate visible text chunks, and a stream without reported reasoning chunks.</p>
-    <RequestSamples run={run}/>
+    <LatencyTable run={run} baseline={baseline}/>
+    <p className="hint">TPOT coverage: {run.tpotSamples ?? 0}/{run.successes} successful requests{run.successes > 0 && run.successes < 20 ? ' · Tail percentiles are sensitive to small samples' : ''}</p>
+    <details className="model-details">
+      <summary>Throughput, reliability and runtime metrics</summary>
+      <div className="benchmark-metric-grid">{metrics.slice(1).map(group => <MetricsTable key={group.title} run={run} baseline={baseline} group={group}/>)}</div>
+      <p className="hint">A dash indicates the metric is unavailable.</p>
+    </details>
+    <details className="model-details"><summary>Metric definitions and coverage</summary>
+      <p className="hint">Percentiles use the nearest-rank method. TPOT percentiles describe per-request averages. {run.ttftSloMs && run.tpotSloMs ? `Goodput limits: TTFT ≤ ${run.ttftSloMs} ms and TPOT ≤ ${run.tpotSloMs} ms.` : 'Set both SLO limits before a run to calculate goodput.'}</p>
+      <dl className="benchmark-glossary">{metrics.flatMap((group, index) => group.rows.filter(metric => metric.detail && (index !== 0 || metric.key.endsWith('50'))).map(metric => <div key={group.title + metric.key}><dt>{metric.label}</dt><dd>{metric.detail}</dd></div>))}</dl>
+    </details>
+    <details className="model-details"><summary>Individual requests</summary><RequestSamples run={run}/></details>
     <details className="model-details">
       <summary>Saved workload and deployment</summary>
       <dl className="detail-list">

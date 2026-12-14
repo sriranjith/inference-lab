@@ -43,6 +43,7 @@ func PublicHandler(next http.Handler, origin, adminKey string) (http.Handler, er
 				return
 			}
 			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Access-Control-Expose-Headers", "X-Inference-Route, X-Inference-Target, X-Inference-Routing-Signal")
 		}
 		if r.URL.RawPath != "" || r.URL.Path != path.Clean(r.URL.Path) {
 			http.NotFound(w, r)
@@ -54,10 +55,11 @@ func PublicHandler(next http.Handler, origin, adminKey string) (http.Handler, er
 		}
 		publicCatalog := method == http.MethodGet && r.URL.Path == "/api/catalog/ready"
 		inference := method == http.MethodPost && r.URL.Path == chatCompletionsPath
+		gatewayInference := method == http.MethodPost && r.URL.Path == "/gateway/v1/chat/completions"
 		health := method == http.MethodGet && r.URL.Path == "/healthz"
 		admin := strings.HasPrefix(r.URL.Path, "/api/admin/") &&
-			(method == http.MethodGet || method == http.MethodPost || method == http.MethodPatch || method == http.MethodDelete)
-		if !publicCatalog && !inference && !health && !admin {
+			(method == http.MethodGet || method == http.MethodPost || method == http.MethodPut || method == http.MethodPatch || method == http.MethodDelete)
+		if !publicCatalog && !inference && !gatewayInference && !health && !admin {
 			http.NotFound(w, r)
 			return
 		}
@@ -80,7 +82,7 @@ func PublicHandler(next http.Handler, origin, adminKey string) (http.Handler, er
 			fail(w, http.StatusTooManyRequests, "catalog busy, try again shortly")
 			return
 		}
-		if inference {
+		if inference || gatewayInference {
 			select {
 			case inFlight <- struct{}{}:
 				defer func() { <-inFlight }()
@@ -98,7 +100,7 @@ func PublicHandler(next http.Handler, origin, adminKey string) (http.Handler, er
 				return
 			}
 		}
-		if inference || publicCatalog {
+		if inference || gatewayInference || publicCatalog {
 			r = r.WithContext(context.WithValue(r.Context(), publicInferenceKey{}, true))
 		}
 		next.ServeHTTP(w, r)

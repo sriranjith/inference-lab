@@ -27,7 +27,7 @@ spec:
               properties:
                 replicas:
                   type: integer
-                  minimum: 1
+                  minimum: 0
                   maximum: 3
                   default: 1
                 artifactRef: {type: string, minLength: 1}

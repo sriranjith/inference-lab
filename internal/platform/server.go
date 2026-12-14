@@ -13,8 +13,10 @@ import (
 type server struct {
 	lifecycle    sync.Mutex
 	cluster      kubernetes.Interface
+	resources    dynamic.Interface
 	models       dynamic.ResourceInterface
 	benchmarks   *BenchmarkStore
+	guideDir     string
 	benchmarkRun sync.Mutex
 	deployments  dynamic.ResourceInterface
 	artifacts    dynamic.ResourceInterface
@@ -26,9 +28,11 @@ type server struct {
 func NewHandler(cluster kubernetes.Interface, resources dynamic.Interface, namespace string, benchmarks *BenchmarkStore, assets http.Handler) http.Handler {
 	s := &server{
 		cluster:     cluster,
+		resources:   resources,
 		artifacts:   resources.Resource(inference.ModelArtifact).Namespace(namespace),
 		models:      resources.Resource(inference.Model).Namespace(namespace),
 		benchmarks:  benchmarks,
+		guideDir:    "/var/lib/inference-lab/guidellm",
 		deployments: resources.Resource(inference.ModelDeployment).Namespace(namespace),
 		namespace:   namespace,
 		client: &http.Client{
@@ -49,6 +53,9 @@ func (s *server) routes(assets http.Handler) http.Handler {
 	mux.HandleFunc("GET /api/admin/session", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
+	mux.HandleFunc("GET /api/admin/gateway/metrics", func(w http.ResponseWriter, _ *http.Request) {
+		fail(w, http.StatusNotFound, "gateway is not configured")
+	})
 	mux.HandleFunc("GET /api/admin/runtime-profiles", listRuntimeProfiles)
 	mux.HandleFunc("GET /api/admin/providers/openai", s.openAISettings)
 	mux.HandleFunc("PATCH /api/admin/providers/openai", s.withLifecycleLock(s.openAISettings))
@@ -63,12 +70,19 @@ func (s *server) routes(assets http.Handler) http.Handler {
 	mux.HandleFunc("POST /api/admin/models/{id}/deployment", s.withLifecycleLock(s.deployment))
 	mux.HandleFunc("DELETE /api/admin/models/{id}/deployment", s.withLifecycleLock(s.deployment))
 	mux.HandleFunc("PATCH /api/admin/models/{id}/deployment", s.withLifecycleLock(s.updateDeployment))
+	mux.HandleFunc("PUT /api/admin/models/{id}/dynamic-loading", s.withLifecycleLock(s.configureDynamicLoading))
 	mux.HandleFunc("GET /api/admin/capacity", s.capacity)
+	mux.HandleFunc("GET /api/admin/kubernetes/{resource}", s.kubernetesResources)
 	mux.HandleFunc("GET /api/admin/models/{id}/metrics", s.runtimeMetrics)
 	mux.HandleFunc("GET /v1/models", s.listModels)
 	mux.HandleFunc("POST /v1/chat/completions", s.infer)
 	mux.HandleFunc("POST /api/admin/benchmarks", s.benchmark)
 	mux.HandleFunc("GET /api/admin/benchmarks", s.benchmarkHistory)
+	mux.HandleFunc("POST /api/admin/guidellm", s.withLifecycleLock(s.createGuideExperiment))
+	mux.HandleFunc("GET /api/admin/guidellm", s.listGuideExperiments)
+	mux.HandleFunc("GET /api/admin/guidellm/{id}", s.getGuideExperiment)
+	mux.HandleFunc("DELETE /api/admin/guidellm/{id}", s.cancelGuideExperiment)
+	mux.HandleFunc("GET /api/admin/guidellm/{id}/results/{index}", s.guideResult)
 	mux.Handle("/", assets)
 	return mux
 }

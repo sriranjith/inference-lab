@@ -92,6 +92,10 @@ func (s *server) updateDeployment(w http.ResponseWriter, r *http.Request) {
 		fail(w, 409, "deployment is stopping")
 		return
 	}
+	if dynamicEnabled(d) {
+		fail(w, 409, "disable dynamic loading before changing deployment resources")
+		return
+	}
 	_ = unstructured.SetNestedField(d.Object, cfg.CPU, "spec", "resources", "cpu")
 	_ = unstructured.SetNestedField(d.Object, cfg.Memory, "spec", "resources", "memory")
 	_ = unstructured.SetNestedField(d.Object, cfg.Replicas, "spec", "replicas")

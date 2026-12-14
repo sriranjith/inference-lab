@@ -5,6 +5,8 @@ import {DeploymentForm, EditForm, PrepareForm, RegisterForm} from './Forms';
 import {ModelCard} from './ModelCard';
 import {OpenAISettings} from './OpenAISettings';
 import {ClusterCapacity, RuntimeStatus} from './Operations';
+import {Kubernetes} from './Kubernetes';
+import {Gateway} from './Gateway';
 
 function useOperations(active) {
   const [profiles, setProfiles] = useState();
@@ -44,8 +46,9 @@ function useOperations(active) {
   return {profiles, capacity};
 }
 
-export function Admin({active, catalog, registering, onRegisterChange, editRequest, onError}) {
-  const {profiles, capacity} = useOperations(active);
+export function Admin({active, section, catalog, registering, onRegisterChange, editRequest, onError}) {
+  const [operationsPage, setOperationsPage] = useState('engines');
+  const {profiles, capacity} = useOperations(active && section === 'operations');
   const [action, setAction] = useState(null);
   const [busy, setBusy] = useState(false);
   const [metrics, setMetrics] = useState({});
@@ -121,29 +124,38 @@ export function Admin({active, catalog, registering, onRegisterChange, editReque
     ['Models ready', items.filter(item => item.status === 'READY').length],
   ];
   return <>
-    {active && <OpenAISettings busy={busy} perform={perform}/>}
-    <RuntimeStatus profiles={profiles} items={items} catalogAvailable={available}/>
-    <ClusterCapacity capacity={capacity}/>
+    {active && section === 'gateway' && <Gateway models={items} catalogAvailable={available}/>}
+    {active && section === 'kubernetes' && <Kubernetes/>}
+    {section === 'settings' && <OpenAISettings busy={busy} perform={perform}/>}
+    {section === 'operations' && <>
+      <nav className="subnav admin-subnav" aria-label="Operations pages">
+        {[['engines', 'Serving engines'], ['capacity', 'Cluster capacity']].map(([id, label]) =>
+          <button key={id} className={operationsPage === id ? 'selected' : ''} aria-current={operationsPage === id ? 'page' : undefined} onClick={() => setOperationsPage(id)}>{label}</button>)}
+      </nav>
+      {operationsPage === 'engines' ? <RuntimeStatus profiles={profiles} items={items} catalogAvailable={available}/> : <ClusterCapacity capacity={capacity}/>}
+    </>}
+    {section === 'models' && <>
+    {registering ? <RegisterForm busy={busy} onCancel={() => onRegisterChange(false)}
+      onSubmit={body => perform(() => api.register(body), () => onRegisterChange(false))}/> : <>
     <div className="overview">{counts.map(([label, count]) => <div key={label}>
       <span className="overview-value">{available ? count : '—'}</span>
       <span className="overview-label">{label}</span>
     </div>)}</div>
-    {registering && <RegisterForm busy={busy} onCancel={() => onRegisterChange(false)}
-      onSubmit={body => perform(() => api.register(body), () => onRegisterChange(false))}/>}
     <div className="list-heading">
       <div><h2>Registered models</h2><p>Artifact and deployment status update automatically.</p></div>
     </div>
-    {catalog.items === null && !catalog.error && <div className="card empty-state">Loading models…</div>}
+    {catalog.items === null && !catalog.error && <div className="card empty-state" role="status">Loading models…</div>}
     {available && items.length === 0 && <div className="card empty-state">
       <strong>No models yet</strong>
       <p>Register a model to make it available for inference.</p>
-      {!registering && <button onClick={() => onRegisterChange(true)}>Register model</button>}
     </div>}
     <div className="model-list">
       {items.map(item => <ModelCard key={item.model.id} item={item} metrics={metrics[item.model.id]}
-        busy={busy} onAction={type => chooseAction(item, type)}>
+        busy={busy} onAction={type => chooseAction(item, type)} onDynamicChange={body => perform(() => modelRequest(item.model.id, '/dynamic-loading', {method: 'PUT', body}))}>
         {renderAction(item)}
       </ModelCard>)}
     </div>
+    </>}
+    </>}
   </>;
 }

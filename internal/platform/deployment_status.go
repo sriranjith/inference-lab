@@ -29,6 +29,9 @@ func (s *server) status(ctx context.Context, id string) (string, *unstructured.U
 	if d.GetDeletionTimestamp() != nil {
 		return "STOPPING", d, nil
 	}
+	if replicas, found, _ := unstructured.NestedInt64(d.Object, "spec", "replicas"); found && replicas == 0 && dynamicEnabled(d) {
+		return "SUSPENDED", d, nil
+	}
 	generation, _, _ := unstructured.NestedInt64(d.Object, "status", "observedGeneration")
 	if generation != d.GetGeneration() {
 		return "DEPLOYING", d, nil
