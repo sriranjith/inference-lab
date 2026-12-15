@@ -5,8 +5,8 @@ This path uses the repository as a hands-on inference systems course. It assumes
 ## Setup and lab safety
 
 1. Review README prerequisites and verify the selected Kubernetes context before creating the local kind cluster. Use the explicit `kind-inference-lab` context for examples.
-2. Start the sample with `make cluster`, `make install`, `make sample`, and `make status`.
-3. Start the platform with `make platform-up` and inspect the Playground and Admin pages.
+2. Create the cluster and deploy the lab with `make kind-create`, `make kind-load` and `make deploy`, then start the sample with `make sample` and `make status`.
+3. Expose the platform with `make forward` and inspect the Playground and Admin pages.
 4. Record machine/VM CPU, memory, architecture, storage, Go/Node versions, and container runtime. The Linux model Pod does not use macOS Metal.
 
 **Checkpoint:** Explain which commands create cluster infrastructure, install CRDs/controllers, create a ModelDeployment, and expose the platform locally.
@@ -35,7 +35,7 @@ kubectl --context kind-inference-lab get deployment qwen-small -n inference-lab 
 kubectl --context kind-inference-lab logs deployment/inference-operator -n inference-lab
 ```
 
-**Exercise:** Change a safe field in `samples/qwen.yaml`, reapply it, and trace the change from the API object through reconciliation. Inspect events for an intentionally invalid or unschedulable configuration in a disposable local cluster.
+**Exercise:** Change a safe field in `config/samples/inference_v1alpha1_modeldeployment.yaml`, reapply it, and trace the change from the API object through reconciliation. Inspect events for an intentionally invalid or unschedulable configuration in a disposable local cluster.
 
 **Checkpoint:** Explain why controllers must be idempotent, why events/status/logs serve different purposes, and how eventual consistency appears in the UI.
 
@@ -66,7 +66,7 @@ Study prefill, decode, KV cache, batching, quantization, sequence limits, contex
 
 ## Stage 5: Build benchmark discipline
 
-Run the built-in benchmark and `bench/benchmark.py`; compare direct-to-runtime and through-gateway paths. Then run a GuideLLM model comparison when suitable hosted models are ready.
+Run the built-in benchmark and `hack/benchmark.py`; compare direct-to-runtime and through-gateway paths. Then run a GuideLLM model comparison when suitable hosted models are ready.
 
 For each run, record model revision/hash, runtime and image digest, artifact/precision, architecture, VM/node resources, prompt and output lengths, concurrency, warm-up, sample count, and path. Inspect individual outcomes as well as aggregates.
 

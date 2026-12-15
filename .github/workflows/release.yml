@@ -40,13 +40,16 @@ jobs:
         run: |
           revision=$(git rev-parse HEAD)
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # Image names are part of the launcher contract: <repo>-<component>.
+          declare -A dockerfiles=([operator]=manager [platform]=platform-api [preparer]=preparer)
           for component in operator platform preparer; do
-            dockerfile="Dockerfile.$component"
-            if [[ "$component" == operator ]]; then dockerfile=Dockerfile; fi
             docker buildx build --push --platform linux/amd64,linux/arm64 \
+              --build-arg VERSION="$RELEASE_TAG" --build-arg COMMIT="$revision" \
               --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
               --label "org.opencontainers.image.revision=$revision" \
-              -f "$dockerfile" -t "ghcr.io/${GITHUB_REPOSITORY,,}-$component:git-$revision" .
+              --label "org.opencontainers.image.version=$RELEASE_TAG" \
+              -f "build/${dockerfiles[$component]}.Dockerfile" \
+              -t "ghcr.io/${GITHUB_REPOSITORY,,}-$component:git-$revision" .
           done
 
   bundles:
@@ -120,7 +123,7 @@ jobs:
         run: |
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           tar -xzf "inference-lab-linux-$ARCH.tar.gz"
-          bash scripts/smoke-release.sh "./inference-lab-linux-$ARCH/inference-lab"
+          bash hack/smoke-release.sh "./inference-lab-linux-$ARCH/inference-lab"
 
   publish:
     needs: smoke

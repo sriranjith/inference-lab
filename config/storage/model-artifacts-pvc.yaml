@@ -1,0 +1,14 @@
+# Shared volume for prepared model artifacts, written by preparer Jobs and
+# mounted read-only by model servers.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: model-artifacts
+  namespace: inference-lab
+  labels:
+    app.kubernetes.io/component: storage
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 10Gi

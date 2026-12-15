@@ -1,7 +1,14 @@
+# Build output
+/bin/
+/dist/
 /results/
-/operator
-.DS_Store
+/web/node_modules/
+/web/dist/
 
-/ui/node_modules/
-/ui/dist/
+# Test and coverage
+cover.out
+*.test
+
+# Tooling
+.DS_Store
 __pycache__/

@@ -1,0 +1,13 @@
+# Benchmark history (SQLite) and GuideLLM results.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: benchmark-history
+  namespace: inference-lab
+  labels:
+    app.kubernetes.io/component: platform-api
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
