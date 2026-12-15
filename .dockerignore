@@ -1,6 +1,11 @@
 .git
+.github
 .vscode
-ui/node_modules
-ui/dist
+bin
+dist
 results
+web/node_modules
+web/dist
+docs
 **/__pycache__
+**/*_test.go

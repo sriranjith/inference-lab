@@ -1,0 +1,11 @@
+# Cluster-wide read access for the capacity view.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: inference-lab-capacity-reader
+  labels:
+    app.kubernetes.io/component: platform-api
+rules:
+  - apiGroups: [""]
+    resources: [nodes, pods]
+    verbs: [get, list]

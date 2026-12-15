@@ -26,12 +26,13 @@ flowchart LR
 
 | Component | Responsibility |
 | --- | --- |
-| `cmd/platform` | Builds Kubernetes clients, loads configuration, and starts the platform HTTP server. |
-| `internal/platform` | Serves the UI and APIs; owns catalog operations, gateway authentication and routing, dynamic loading, benchmark orchestration, and Kubernetes persistence. |
-| `ui/src` | Playground, benchmark workflows, model catalog, gateway and Kubernetes admin pages. |
-| `internal/inference` | Shared Kubernetes resource types and identities used by the API and operator. |
-| `cmd/operator` | Reconciles Model, ModelArtifact, and ModelDeployment resources into Kubernetes Jobs, Deployments, Services, and status. |
-| `cmd/preparer` | Resolves public model sources, validates supported artifact layouts, computes hashes, and publishes prepared files. |
+| `cmd/platform-api` | Builds the Kubernetes client, composes gateway, public-access and logging middleware, runs the idle suspender, and serves HTTP with graceful shutdown. |
+| `internal/apiserver`, `internal/platform` | HTTP handlers over a domain layer that owns catalog operations, status mapping, provider settings, upstream requests and Kubernetes persistence. |
+| `internal/gateway`, `internal/dynamicload` | Gateway authentication, limits and routing; scale-to-zero leases and suspension. |
+| `web/src` | Playground, benchmark workflows, model catalog, gateway and Kubernetes admin pages. |
+| `api/v1alpha1` | Custom resource types; kubebuilder markers generate the CRDs. |
+| `cmd/manager`, `internal/controller`, `internal/engine` | Controller-runtime manager reconciling ModelArtifact and ModelDeployment resources into Jobs, Deployments, Services and status, using per-runtime engine adapters. |
+| `cmd/preparer`, `internal/preparer` | Resolves public model sources, validates supported artifact layouts, computes hashes, and publishes prepared files. |
 | `internal/benchmark` | Sends streaming workloads and computes request and aggregate metrics. |
 | GuideLLM Job | Runs longer model-comparison experiments independently of the browser and stores reports on the benchmark PVC. |
 | Kubernetes | Supplies scheduling, service discovery, workload lifecycle, persistent volumes, and custom-resource storage. |
@@ -151,14 +152,16 @@ Do not commit secrets. Keep the UI and Admin private. The optional model Network
 
 | Path | Main design area |
 | --- | --- |
-| `cmd/platform`, `internal/platform` | HTTP APIs, catalog, gateway, inference proxy, Kubernetes integration, dynamic loading, benchmarks. |
-| `cmd/operator`, `internal/inference` | Custom resource reconciliation and serving/artifact resources. |
-| `cmd/preparer` | Artifact fetch, validation and publication. |
-| `internal/benchmark` | Built-in request execution and metric calculation. |
-| `ui/src` | Playground, benchmark UI and administration. |
-| `config` | CRD, platform configuration and optional network policy. |
-| `bench` | Standalone benchmark client. |
+| `cmd/platform-api`, `internal/apiserver`, `internal/platform` | HTTP APIs, catalog, inference proxy, Kubernetes integration, benchmarks. |
+| `internal/gateway`, `internal/dynamicload` | Gateway, routing policies, scale-to-zero. |
+| `api/v1alpha1`, `cmd/manager`, `internal/controller`, `internal/engine` | Custom resource types, reconciliation and runtime adapters. |
+| `cmd/preparer`, `internal/preparer` | Artifact fetch, validation and publication. |
+| `internal/benchmark` | Built-in request execution, metric calculation and history store. |
+| `cmd/inference-lab`, `internal/lab` | Local launcher. |
+| `web/src` | Playground, benchmark UI and administration. |
+| `config` | Kustomize tree: generated CRDs and operator role, RBAC, workloads, storage, optional network policy. |
+| `build` | Container image definitions. |
 
 ## Local entry point
 
-For prerequisites, safe local-cluster setup, and commands, start with the repository [README](../README.md). Build and run the UI with `make platform-up`; on an installed cluster, `make platform-forward` exposes it locally at `http://127.0.0.1:8081` by default.
+For prerequisites, safe local-cluster setup, and commands, start with the repository [README](../README.md). `make up` builds, deploys and port-forwards the lab; on an installed cluster, `make forward` exposes it at `http://127.0.0.1:8081` by default.

@@ -1,0 +1,110 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.22.0
+  name: models.inference.local
+spec:
+  group: inference.local
+  names:
+    kind: Model
+    listKind: ModelList
+    plural: models
+    shortNames:
+    - imodel
+    singular: model
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.name
+      name: Display Name
+      type: string
+    - jsonPath: .spec.runtime
+      name: Runtime
+      type: string
+    - jsonPath: .spec.repository
+      name: Repository
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: Model is a catalog entry exposed by the platform.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              ModelSpec is a catalog entry: either a hosted model (repository,
+              quantization, runtime, image) or an external OpenAI model (openAIModel).
+            properties:
+              description:
+                description: Description is free-form text shown in the catalog.
+                type: string
+              image:
+                description: Image is the default runtime container image.
+                minLength: 1
+                type: string
+              name:
+                description: Name is the human-readable display name.
+                minLength: 1
+                type: string
+              openAIModel:
+                description: OpenAIModel is the upstream model ID for externally served
+                  models.
+                maxLength: 128
+                pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]*$
+                type: string
+                x-kubernetes-validations:
+                - message: OpenAI model ID is immutable
+                  rule: self == oldSelf
+              quantization:
+                description: Quantization selects the weights variant, for example
+                  Q4_K_M or FP32.
+                minLength: 1
+                type: string
+              repository:
+                description: Repository is the Hugging Face repository in owner/name
+                  form.
+                pattern: ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$
+                type: string
+              runtime:
+                description: Runtime is the serving engine used for hosted models.
+                enum:
+                - llama-cpp
+                - vllm
+                type: string
+            required:
+            - name
+            type: object
+            x-kubernetes-validations:
+            - message: specify either openAIModel or the hosted model fields
+              rule: 'has(self.openAIModel) ? !(has(self.repository) || has(self.quantization)
+                || has(self.runtime) || has(self.image)) : has(self.repository) &&
+                has(self.quantization) && has(self.runtime) && has(self.image)'
+            - message: model serving type cannot be changed
+              rule: has(self.openAIModel) == has(oldSelf.openAIModel)
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources: {}
