@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"strconv"
+	"strings"
 )
 
 var listenArgs = []string{"--host", "0.0.0.0", "--port", strconv.Itoa(ServingPort)}
@@ -63,6 +64,10 @@ func (vllm) Build(p Params) (Spec, error) {
 		"--enforce-eager",
 		"--served-model-name", p.Name,
 	)
+	// Qwen2.5's bundled chat template uses the Hermes tool-call format.
+	if strings.HasPrefix(p.Repository, "Qwen/Qwen2.5-") {
+		spec.Args = append(spec.Args, "--enable-auto-tool-choice", "--tool-call-parser", "hermes")
+	}
 	spec.Env = env(
 		"VLLM_CPU_OMP_THREADS_BIND", "nobind",
 		"OMP_NUM_THREADS", strconv.FormatInt(s.OMPThreads, 10),
@@ -93,6 +98,9 @@ func (sglang) Build(p Params) (Spec, error) {
 		"--context-length", "512",
 		"--max-total-tokens", "1024",
 	)
+	if strings.HasPrefix(p.Repository, "Qwen/Qwen2.5-") {
+		spec.Args = append(spec.Args, "--tool-call-parser", "qwen")
+	}
 	spec.Env = env(
 		"SGLANG_USE_CPU_ENGINE", "1",
 		"HF_HUB_OFFLINE", "1",

@@ -45,6 +45,22 @@ func TestVLLMConfiguration(t *testing.T) {
 	}
 }
 
+func TestVLLMQwenToolCalling(t *testing.T) {
+	for _, tc := range []struct {
+		repository string
+		enabled    bool
+	}{{"Qwen/Qwen2.5-0.5B-Instruct", true}, {"other/model", false}} {
+		spec, err := Build(v1alpha1.RuntimeVLLM, Params{Name: "model", Repository: tc.repository, ArtifactName: "art", ArtifactPath: "artifacts/a/snapshot"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		args := strings.Join(spec.Args, " ")
+		if got := strings.Contains(args, "--enable-auto-tool-choice --tool-call-parser hermes"); got != tc.enabled {
+			t.Fatalf("repository %s: unexpected args %s", tc.repository, args)
+		}
+	}
+}
+
 func TestSGLangSnapshot(t *testing.T) {
 	s, err := Build(v1alpha1.RuntimeSGLang, Params{Name: "shared-model", ArtifactName: "art", ArtifactPath: "artifacts/a/snapshot"})
 	if err != nil {
@@ -61,6 +77,21 @@ func TestSGLangSnapshot(t *testing.T) {
 	}
 	if _, err = Build(v1alpha1.RuntimeSGLang, Params{Name: "shared-model"}); err == nil {
 		t.Fatal("expected prepared snapshot requirement")
+	}
+}
+
+func TestSGLangQwenToolCalling(t *testing.T) {
+	for _, tc := range []struct {
+		repository string
+		enabled    bool
+	}{{"Qwen/Qwen2.5-0.5B-Instruct", true}, {"other/model", false}} {
+		spec, err := Build(v1alpha1.RuntimeSGLang, Params{Name: "model", Repository: tc.repository, ArtifactName: "art", ArtifactPath: "artifacts/a/snapshot"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(strings.Join(spec.Args, " "), "--tool-call-parser qwen"); got != tc.enabled {
+			t.Fatalf("repository %s: unexpected args %v", tc.repository, spec.Args)
+		}
 	}
 }
 
