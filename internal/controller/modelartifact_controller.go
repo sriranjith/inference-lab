@@ -6,9 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	v1alpha1 "inference.local/lab/api/v1alpha1"
-	"inference.local/lab/internal/engine"
-	"inference.local/lab/internal/preparer"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -18,6 +15,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
+
+	v1alpha1 "inference.local/lab/api/v1alpha1"
+	"inference.local/lab/internal/engine"
+	"inference.local/lab/internal/preparer"
 )
 
 const (

@@ -15,7 +15,7 @@ type observer struct {
 	http.ResponseWriter
 	status                  int
 	stream, done, usageSeen bool
-	input, output           int
+	input, output           uint64
 	buffer                  []byte
 }
 
@@ -97,6 +97,6 @@ func (w *observer) parseUsage(b []byte) {
 	}
 	if json.Unmarshal(b, &x) == nil && x.Usage != nil && x.Usage.Prompt != nil && x.Usage.Completion != nil &&
 		*x.Usage.Prompt >= 0 && *x.Usage.Completion >= 0 {
-		w.input, w.output, w.usageSeen = *x.Usage.Prompt, *x.Usage.Completion, true
+		w.input, w.output, w.usageSeen = uint64(*x.Usage.Prompt), uint64(*x.Usage.Completion), true
 	}
 }

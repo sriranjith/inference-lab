@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"golang.org/x/time/rate"
+
 	"inference.local/lab/internal/httpx"
 	"inference.local/lab/internal/platform"
 )
@@ -287,7 +288,9 @@ func (g *Gateway) serve(w http.ResponseWriter, r *http.Request, next http.Handle
 	elapsed := time.Since(start)
 	interrupted := ctx.Err() != nil || (req.stream && !obs.done)
 	g.record(id, func(s *Stats) {
-		s.DurationMillis += uint64(elapsed.Milliseconds())
+		if ms := elapsed.Milliseconds(); ms > 0 {
+			s.DurationMillis += uint64(ms)
+		}
 		switch {
 		case obs.status >= 400:
 			s.Failed++
@@ -298,8 +301,8 @@ func (g *Gateway) serve(w http.ResponseWriter, r *http.Request, next http.Handle
 		}
 		if obs.usageSeen {
 			s.UsageResponses++
-			s.InputTokens += uint64(obs.input)
-			s.OutputTokens += uint64(obs.output)
+			s.InputTokens += obs.input
+			s.OutputTokens += obs.output
 		}
 	})
 	slog.InfoContext(r.Context(), "gateway request",

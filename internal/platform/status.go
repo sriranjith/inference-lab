@@ -1,10 +1,11 @@
 package platform
 
 import (
-	v1alpha1 "inference.local/lab/api/v1alpha1"
-	"inference.local/lab/internal/dynamicload"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	v1alpha1 "inference.local/lab/api/v1alpha1"
+	"inference.local/lab/internal/dynamicload"
 )
 
 // Status is the serving state of a catalog model as shown to clients.

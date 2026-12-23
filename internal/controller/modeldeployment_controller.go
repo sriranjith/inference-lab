@@ -7,8 +7,6 @@ import (
 	"strings"
 	"time"
 
-	v1alpha1 "inference.local/lab/api/v1alpha1"
-	"inference.local/lab/internal/engine"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -21,6 +19,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
+
+	v1alpha1 "inference.local/lab/api/v1alpha1"
+	"inference.local/lab/internal/engine"
 )
 
 const (

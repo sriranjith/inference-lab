@@ -25,15 +25,24 @@ var (
 
 const usage = "Usage: inference-lab up [--port 8081] | status | stop | reset --yes | version"
 
-var errUsage = errors.New(usage)
+var errUsage = errors.New("invalid command or arguments")
 
 func main() {
+	os.Exit(exitCode())
+}
+
+func exitCode() int {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	if err := run(ctx, os.Args[1:]); err != nil && ctx.Err() == nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		if errors.Is(err, errUsage) {
+			fmt.Fprintln(os.Stderr, usage)
+		} else {
+			fmt.Fprintln(os.Stderr, err)
+		}
+		return 1
 	}
+	return 0
 }
 
 func run(ctx context.Context, args []string) error {
@@ -102,7 +111,8 @@ func run(ctx context.Context, args []string) error {
 		return errors.New("port must be between 1 and 65535")
 	}
 	address := net.JoinHostPort("127.0.0.1", strconv.Itoa(*port))
-	listener, err := net.Listen("tcp", address)
+	var listenConfig net.ListenConfig
+	listener, err := listenConfig.Listen(ctx, "tcp", address)
 	if err != nil {
 		return fmt.Errorf("playground port %s is unavailable: %w", address, err)
 	}
@@ -125,12 +135,17 @@ func lockState() (string, func(), error) {
 	if err := os.MkdirAll(state, 0o700); err != nil {
 		return "", nil, err
 	}
-	lock, err := os.OpenFile(filepath.Join(state, "lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	stateDir, err := os.OpenRoot(state)
+	if err != nil {
+		return "", nil, err
+	}
+	defer stateDir.Close()
+	lock, err := stateDir.OpenFile("lock", os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return "", nil, err
 	}
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		lock.Close()
+		_ = lock.Close()
 		return "", nil, fmt.Errorf("cannot lock lab state: %w", err)
 	}
 	released := false

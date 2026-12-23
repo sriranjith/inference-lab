@@ -6,8 +6,9 @@
 package v1alpha1
 
 import (
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
-	"sigs.k8s.io/controller-runtime/pkg/scheme"
 )
 
 var (
@@ -15,7 +16,7 @@ var (
 	GroupVersion = schema.GroupVersion{Group: "inference.local", Version: "v1alpha1"}
 
 	// SchemeBuilder registers the API types with a runtime.Scheme.
-	SchemeBuilder = &scheme.Builder{GroupVersion: GroupVersion}
+	SchemeBuilder = runtime.NewSchemeBuilder(addKnownTypes)
 
 	// AddToScheme adds the types in this group-version to the given scheme.
 	AddToScheme = SchemeBuilder.AddToScheme
@@ -24,4 +25,10 @@ var (
 // Resource returns the GroupVersionResource for a resource of this API group.
 func Resource(resource string) schema.GroupVersionResource {
 	return GroupVersion.WithResource(resource)
+}
+
+func addKnownTypes(s *runtime.Scheme) error {
+	s.AddKnownTypes(GroupVersion, &Model{}, &ModelList{}, &ModelArtifact{}, &ModelArtifactList{}, &ModelDeployment{}, &ModelDeploymentList{})
+	metav1.AddToGroupVersion(s, GroupVersion)
+	return nil
 }

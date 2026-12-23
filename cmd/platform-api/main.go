@@ -15,16 +15,17 @@ import (
 	"syscall"
 	"time"
 
+	"k8s.io/apimachinery/pkg/runtime"
+	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
 	v1alpha1 "inference.local/lab/api/v1alpha1"
 	"inference.local/lab/internal/apiserver"
 	"inference.local/lab/internal/benchmark"
 	"inference.local/lab/internal/dynamicload"
 	"inference.local/lab/internal/gateway"
 	"inference.local/lab/internal/version"
-	"k8s.io/apimachinery/pkg/runtime"
-	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
-	ctrl "sigs.k8s.io/controller-runtime"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 const (
@@ -73,11 +74,15 @@ func parseFlags() options {
 }
 
 func main() {
+	os.Exit(exitCode())
+}
+
+func exitCode() int {
 	o := parseFlags()
 	var level slog.Level
 	if err := level.UnmarshalText([]byte(o.logLevel)); err != nil {
 		fmt.Fprintf(os.Stderr, "invalid log level %q\n", o.logLevel)
-		os.Exit(2)
+		return 2
 	}
 	log := slog.New(slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
 	slog.SetDefault(log)
@@ -86,8 +91,9 @@ func main() {
 	defer stop()
 	if err := run(ctx, o, log); err != nil {
 		log.Error("platform-api failed", "error", err)
-		os.Exit(1)
+		return 1
 	}
+	return 0
 }
 
 func newClient(o options) (client.Client, error) {

@@ -24,21 +24,25 @@ func (p *Preparer) prepareGGUF(ctx context.Context, repo, id, file, sha string) 
 		return nil, err
 	}
 	defer os.RemoveAll(tmp)
+	stage, err := os.OpenRoot(tmp)
+	if err != nil {
+		return nil, err
+	}
+	defer stage.Close()
 
 	resp, err := p.get(ctx, p.fileURL(repo, sha, file))
 	if err != nil {
 		return nil, fmt.Errorf("download: %w", err)
 	}
 	defer resp.Body.Close()
-	path := filepath.Join(tmp, file)
-	n, digest, err := writeHashed(path, resp.Body)
+	n, digest, err := writeHashed(stage, file, resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("download: %w", err)
 	}
 	if n < ggufMinSize {
 		return nil, errors.New("invalid GGUF: file too short")
 	}
-	if err := checkMagic(path, ggufMagic); err != nil {
+	if err := checkMagic(stage, file, ggufMagic); err != nil {
 		return nil, errors.New("invalid GGUF header")
 	}
 
@@ -50,7 +54,7 @@ func (p *Preparer) prepareGGUF(ctx context.Context, repo, id, file, sha string) 
 	if err != nil {
 		return nil, err
 	}
-	if err = os.WriteFile(filepath.Join(tmp, "manifest.json"), raw, 0o644); err != nil {
+	if err = stage.WriteFile("manifest.json", raw, 0o600); err != nil {
 		return nil, err
 	}
 	if err = p.publish(tmp, relative, raw); err != nil {
@@ -61,8 +65,8 @@ func (p *Preparer) prepareGGUF(ctx context.Context, repo, id, file, sha string) 
 
 // writeHashed creates path exclusively and copies r into it, returning the
 // size and hex SHA-256 digest.
-func writeHashed(path string, r io.Reader) (int64, string, error) {
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+func writeHashed(dir *os.Root, path string, r io.Reader) (int64, string, error) {
+	f, err := dir.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 	if err != nil {
 		return 0, "", err
 	}
@@ -77,8 +81,8 @@ func writeHashed(path string, r io.Reader) (int64, string, error) {
 	return n, hex.EncodeToString(h.Sum(nil)), nil
 }
 
-func checkMagic(path, magic string) error {
-	f, err := os.Open(path)
+func checkMagic(dir *os.Root, path, magic string) error {
+	f, err := dir.Open(path)
 	if err != nil {
 		return err
 	}

@@ -110,7 +110,3 @@ type ModelArtifactList struct {
 	metav1.ListMeta `json:"metadata,omitempty"`
 	Items           []ModelArtifact `json:"items"`
 }
-
-func init() {
-	SchemeBuilder.Register(&ModelArtifact{}, &ModelArtifactList{})
-}

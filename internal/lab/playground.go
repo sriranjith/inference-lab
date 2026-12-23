@@ -154,7 +154,7 @@ func (p Playground) verifyChat(ctx context.Context) (err error) {
 		chatErr = p.checkChat(ctx, client.APIKey)
 		return chatErr == nil, nil
 	}); err != nil {
-		return fmt.Errorf("%w (%v)", err, chatErr)
+		return fmt.Errorf("%w (%w)", err, chatErr)
 	}
 	return nil
 }

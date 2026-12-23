@@ -5,13 +5,14 @@ import (
 	"strings"
 	"sync"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+
 	v1alpha1 "inference.local/lab/api/v1alpha1"
 	"inference.local/lab/internal/dynamicload"
 	"inference.local/lab/internal/engine"
 	"inference.local/lab/internal/httpx"
 	"inference.local/lab/internal/platform"
 	"inference.local/lab/internal/validation"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
 )
 
 // catalogEntry is one model in the admin catalog.

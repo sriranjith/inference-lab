@@ -4,9 +4,10 @@ import (
 	"strings"
 	"testing"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
 	v1alpha1 "inference.local/lab/api/v1alpha1"
 	"inference.local/lab/internal/dynamicload"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 func deployment(generation, observed int64, cond *metav1.Condition) *v1alpha1.ModelDeployment {

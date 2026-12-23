@@ -6,12 +6,13 @@ import (
 	"testing"
 	"time"
 
-	v1alpha1 "inference.local/lab/api/v1alpha1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+
+	v1alpha1 "inference.local/lab/api/v1alpha1"
 )
 
 var key = types.NamespacedName{Namespace: "lab", Name: "sample"}

@@ -8,9 +8,10 @@ package engine
 import (
 	"fmt"
 
-	v1alpha1 "inference.local/lab/api/v1alpha1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
+
+	v1alpha1 "inference.local/lab/api/v1alpha1"
 )
 
 // Conventions shared by every model server Pod.

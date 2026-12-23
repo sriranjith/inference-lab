@@ -6,12 +6,13 @@ import (
 	"net/http"
 	"sort"
 
-	v1alpha1 "inference.local/lab/api/v1alpha1"
-	"inference.local/lab/internal/engine"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	v1alpha1 "inference.local/lab/api/v1alpha1"
+	"inference.local/lab/internal/engine"
 )
 
 // Service reads and writes platform resources in one namespace.

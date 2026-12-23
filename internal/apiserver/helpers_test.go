@@ -8,15 +8,16 @@ import (
 	"strings"
 	"testing"
 
-	v1alpha1 "inference.local/lab/api/v1alpha1"
-	"inference.local/lab/internal/benchmark"
-	"inference.local/lab/internal/platform"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
+
+	v1alpha1 "inference.local/lab/api/v1alpha1"
+	"inference.local/lab/internal/benchmark"
+	"inference.local/lab/internal/platform"
 )
 
 const testNamespace = "inference-lab"

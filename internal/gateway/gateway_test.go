@@ -2,12 +2,13 @@ package gateway
 
 import (
 	"encoding/json"
-	"inference.local/lab/internal/platform"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"inference.local/lab/internal/platform"
 )
 
 const gatewayTestConfig = `{"aliases":{"small":"target"},"clients":[{"id":"app","apiKey":"01234567890123456789012345678901","models":["small"],"requestsPerMinute":60,"estimatedTokensPerMinute":10000,"maxInputBytes":1000,"maxOutputTokens":100,"maxConcurrent":1,"timeoutSeconds":1}]}`

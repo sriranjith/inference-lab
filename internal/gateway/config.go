@@ -151,17 +151,17 @@ func (cfg *Config) Validate() error {
 	return nil
 }
 
-func (p ClientConfig) validate() error {
-	if p.ID == "" || len(p.ID) > maxClientIDLen || !validation.IsName(p.ID) || len(p.Models) == 0 ||
-		p.RequestsPerMinute < 1 || p.RequestsPerMinute > maxRequestsPM ||
-		p.EstimatedTokensPerMinute < 1 || p.EstimatedTokensPerMinute > maxTokensPM ||
-		p.MaxInputBytes < 1 || p.MaxInputBytes > maxInputBytes ||
-		p.MaxOutputTokens < 1 || p.MaxOutputTokens > maxOutputTokens ||
-		p.MaxConcurrent < 1 || p.MaxConcurrent > maxConcurrent ||
-		p.TimeoutSeconds < 1 || p.TimeoutSeconds > maxTimeoutSecond {
+func (c ClientConfig) validate() error {
+	if c.ID == "" || len(c.ID) > maxClientIDLen || !validation.IsName(c.ID) || len(c.Models) == 0 ||
+		c.RequestsPerMinute < 1 || c.RequestsPerMinute > maxRequestsPM ||
+		c.EstimatedTokensPerMinute < 1 || c.EstimatedTokensPerMinute > maxTokensPM ||
+		c.MaxInputBytes < 1 || c.MaxInputBytes > maxInputBytes ||
+		c.MaxOutputTokens < 1 || c.MaxOutputTokens > maxOutputTokens ||
+		c.MaxConcurrent < 1 || c.MaxConcurrent > maxConcurrent ||
+		c.TimeoutSeconds < 1 || c.TimeoutSeconds > maxTimeoutSecond {
 		return errors.New("invalid gateway client configuration")
 	}
-	for _, model := range p.Models {
+	for _, model := range c.Models {
 		if !isGatewayModel(model) {
 			return errors.New("invalid permitted model")
 		}
@@ -170,17 +170,17 @@ func (p ClientConfig) validate() error {
 }
 
 // digest returns the SHA-256 of the client key from KeyHash or legacy APIKey.
-func (p ClientConfig) digest() ([32]byte, error) {
+func (c ClientConfig) digest() ([32]byte, error) {
 	var digest [32]byte
 	switch {
-	case p.KeyHash != "" && p.APIKey == "":
-		decoded, err := hex.DecodeString(p.KeyHash)
+	case c.KeyHash != "" && c.APIKey == "":
+		decoded, err := hex.DecodeString(c.KeyHash)
 		if err != nil || len(decoded) != len(digest) {
 			return digest, errors.New("invalid gateway key hash")
 		}
 		copy(digest[:], decoded)
-	case p.KeyHash == "" && len(p.APIKey) >= minAPIKeyLength && len(p.APIKey) <= maxAPIKeyLength:
-		digest = sha256.Sum256([]byte(p.APIKey))
+	case c.KeyHash == "" && len(c.APIKey) >= minAPIKeyLength && len(c.APIKey) <= maxAPIKeyLength:
+		digest = sha256.Sum256([]byte(c.APIKey))
 	default:
 		return digest, errors.New("invalid gateway client credential")
 	}

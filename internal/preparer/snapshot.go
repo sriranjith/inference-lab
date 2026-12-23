@@ -79,10 +79,20 @@ func (p *Preparer) prepareSnapshot(ctx context.Context, repo, id string, meta hu
 		return nil, err
 	}
 	defer os.RemoveAll(tmp)
-	snapshot := filepath.Join(tmp, "snapshot")
-	if err = os.Mkdir(snapshot, 0o755); err != nil {
+	stage, err := os.OpenRoot(tmp)
+	if err != nil {
 		return nil, err
 	}
+	defer stage.Close()
+	if err = stage.Mkdir("snapshot", 0o755); err != nil { // #nosec G301 -- serving containers need to traverse the snapshot directory.
+		return nil, err
+	}
+	snapshot, err := stage.OpenRoot("snapshot")
+	if err != nil {
+		return nil, err
+	}
+
+	defer snapshot.Close()
 
 	hashes := map[string]string{}
 	sizes := map[string]int64{}
@@ -96,7 +106,7 @@ func (p *Preparer) prepareSnapshot(ctx context.Context, repo, id string, meta hu
 		total += n
 	}
 	if _, ok := hashes[weightIndexFile]; ok {
-		if err := checkWeightIndex(filepath.Join(snapshot, weightIndexFile), hashes); err != nil {
+		if err := checkWeightIndex(snapshot, hashes); err != nil {
 			return nil, err
 		}
 	}
@@ -108,7 +118,7 @@ func (p *Preparer) prepareSnapshot(ctx context.Context, repo, id string, meta hu
 	}
 	sum := sha256.Sum256(raw)
 	digest := hex.EncodeToString(sum[:])
-	if err = os.WriteFile(filepath.Join(tmp, "manifest.json"), raw, 0o644); err != nil {
+	if err = stage.WriteFile("manifest.json", raw, 0o600); err != nil {
 		return nil, err
 	}
 	relative := filepath.Join("artifacts", id, meta.SHA+"-"+digest[:16])
@@ -124,14 +134,13 @@ func (p *Preparer) prepareSnapshot(ctx context.Context, repo, id string, meta hu
 	}, nil
 }
 
-func (p *Preparer) downloadSnapshotFile(ctx context.Context, repo, sha, dir, name string) (int64, string, error) {
+func (p *Preparer) downloadSnapshotFile(ctx context.Context, repo, sha string, dir *os.Root, name string) (int64, string, error) {
 	resp, err := p.get(ctx, p.fileURL(repo, sha, name))
 	if err != nil {
 		return 0, "", fmt.Errorf("download %s: %w", name, err)
 	}
 	defer resp.Body.Close()
-	path := filepath.Join(dir, name)
-	n, digest, err := writeHashed(path, resp.Body)
+	n, digest, err := writeHashed(dir, name, resp.Body)
 	if err != nil {
 		return 0, "", fmt.Errorf("download %s: %w", name, err)
 	}
@@ -139,12 +148,12 @@ func (p *Preparer) downloadSnapshotFile(ctx context.Context, repo, sha, dir, nam
 		return 0, "", fmt.Errorf("empty file %s", name)
 	}
 	if strings.HasSuffix(name, safetensorsSuffix) {
-		if err := checkSafetensorsHeader(path, n); err != nil {
+		if err := checkSafetensorsHeader(dir, name, n); err != nil {
 			return 0, "", fmt.Errorf("invalid safetensors header in %s", name)
 		}
 	}
 	if jsonFiles[name] {
-		b, err := os.ReadFile(path)
+		b, err := dir.ReadFile(name)
 		if err != nil || !json.Valid(b) {
 			return 0, "", fmt.Errorf("invalid JSON in %s", name)
 		}
@@ -153,8 +162,8 @@ func (p *Preparer) downloadSnapshotFile(ctx context.Context, repo, sha, dir, nam
 }
 
 // checkSafetensorsHeader validates the little-endian header length prefix.
-func checkSafetensorsHeader(path string, size int64) error {
-	f, err := os.Open(path)
+func checkSafetensorsHeader(dir *os.Root, path string, size int64) error {
+	f, err := dir.Open(path)
 	if err != nil {
 		return err
 	}
@@ -164,15 +173,15 @@ func checkSafetensorsHeader(path string, size int64) error {
 		return err
 	}
 	n := binary.LittleEndian.Uint64(prefix[:])
-	if n == 0 || n > uint64(size-8) {
+	if size < 8 || n == 0 || n > uint64(size)-8 {
 		return errors.New("header length out of range")
 	}
 	return nil
 }
 
 // checkWeightIndex verifies every shard named by the index was downloaded.
-func checkWeightIndex(path string, downloaded map[string]string) error {
-	raw, err := os.ReadFile(path)
+func checkWeightIndex(dir *os.Root, downloaded map[string]string) error {
+	raw, err := dir.ReadFile(weightIndexFile)
 	if err != nil {
 		return err
 	}

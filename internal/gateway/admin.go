@@ -12,10 +12,11 @@ import (
 	"strings"
 	"sync"
 
-	"inference.local/lab/internal/httpx"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/types"
 	ctrlclient "sigs.k8s.io/controller-runtime/pkg/client"
+
+	"inference.local/lab/internal/httpx"
 )
 
 // Secret holds the gateway configuration under ConfigKey.

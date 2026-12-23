@@ -4,9 +4,10 @@ import (
 	"context"
 	"time"
 
-	v1alpha1 "inference.local/lab/api/v1alpha1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
+
+	v1alpha1 "inference.local/lab/api/v1alpha1"
 )
 
 // DefaultInterval is how often the Suspender checks for idle deployments.

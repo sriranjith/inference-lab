@@ -16,11 +16,12 @@ import (
 	"strconv"
 	"time"
 
-	v1alpha1 "inference.local/lab/api/v1alpha1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/util/retry"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
+
+	v1alpha1 "inference.local/lab/api/v1alpha1"
 )
 
 // Annotations persisted on a ModelDeployment.
@@ -236,7 +237,10 @@ func SuspendIdle(md *v1alpha1.ModelDeployment, now time.Time) (bool, error) {
 	}
 	idle, e1 := strconv.Atoi(a[AnnotationIdleSeconds])
 	last, e2 := strconv.ParseInt(a[AnnotationLastUsed], 10, 64)
-	if e1 != nil || e2 != nil || idle < MinIdleSeconds || idle > MaxIdleSeconds || len(leases) != 0 || now.Unix() < last+int64(idle) {
+	if e1 != nil || e2 != nil {
+		return false, fmt.Errorf("invalid dynamic loading timestamps: %w", errors.Join(e1, e2))
+	}
+	if idle < MinIdleSeconds || idle > MaxIdleSeconds || len(leases) != 0 || now.Unix() < last+int64(idle) {
 		return false, nil
 	}
 	if md.Spec.Replicas == nil || *md.Spec.Replicas == 0 {

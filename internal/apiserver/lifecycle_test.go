@@ -6,12 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	v1alpha1 "inference.local/lab/api/v1alpha1"
-	"inference.local/lab/internal/engine"
-	"inference.local/lab/internal/platform"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	v1alpha1 "inference.local/lab/api/v1alpha1"
+	"inference.local/lab/internal/engine"
+	"inference.local/lab/internal/platform"
 )
 
 func TestRegisterAndDeployAreSeparate(t *testing.T) {

@@ -50,7 +50,7 @@ type catalogEntry struct {
 
 func (c HandlerCatalog) entries(ctx context.Context, path string) ([]catalogEntry, error) {
 	rec := httptest.NewRecorder()
-	c.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil).WithContext(ctx))
+	c.Handler.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, path, nil))
 	if rec.Code != http.StatusOK {
 		return nil, errors.New("catalog unavailable")
 	}
@@ -103,7 +103,7 @@ func (c HandlerCatalog) ModelIDs(ctx context.Context) (map[string]bool, error) {
 // RuntimeLoad implements Catalog.
 func (c HandlerCatalog) RuntimeLoad(ctx context.Context, id string) (Load, bool) {
 	rec := httptest.NewRecorder()
-	c.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/admin/models/"+id+"/metrics", nil).WithContext(ctx))
+	c.Handler.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/admin/models/"+id+"/metrics", nil))
 	var data struct {
 		Values map[string]float64 `json:"values"`
 	}

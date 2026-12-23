@@ -4,8 +4,9 @@
 package platform
 
 import (
-	v1alpha1 "inference.local/lab/api/v1alpha1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	v1alpha1 "inference.local/lab/api/v1alpha1"
 )
 
 // Model is the API representation of a catalog entry.

@@ -7,15 +7,16 @@ import (
 	"strings"
 	"time"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
 	v1alpha1 "inference.local/lab/api/v1alpha1"
 	"inference.local/lab/internal/dynamicload"
 	"inference.local/lab/internal/engine"
 	"inference.local/lab/internal/httpx"
 	"inference.local/lab/internal/platform"
 	"inference.local/lab/internal/validation"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 const maxReplicas = 3
@@ -42,7 +43,7 @@ type deploymentConfig struct {
 	ProfileID string      `json:"profileId,omitempty"`
 	CPU       string      `json:"cpu"`
 	Memory    string      `json:"memory"`
-	Replicas  int64       `json:"replicas"`
+	Replicas  int32       `json:"replicas"`
 	VLLM      *vllmConfig `json:"vllm,omitempty"`
 }
 
@@ -131,7 +132,6 @@ func (s *Server) createDeployment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	replicas := int32(cfg.Replicas)
 	md := &v1alpha1.ModelDeployment{
 		ObjectMeta: metav1.ObjectMeta{Name: id, Namespace: s.namespace},
 		Spec: v1alpha1.ModelDeploymentSpec{
@@ -139,7 +139,7 @@ func (s *Server) createDeployment(w http.ResponseWriter, r *http.Request) {
 			RuntimeProfile: profile.ToAPI(),
 			ArtifactRef:    id,
 			Image:          profile.Image,
-			Replicas:       &replicas,
+			Replicas:       &cfg.Replicas,
 			Model:          v1alpha1.ModelSource{Repository: m.Repository, Quantization: m.Quantization},
 			Resources:      v1alpha1.ResourceSettings{CPU: cfg.CPU, Memory: cfg.Memory},
 			VLLM:           cfg.VLLM.settings(),
@@ -206,9 +206,8 @@ func (s *Server) updateDeployment(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusConflict, "disable dynamic loading before changing deployment resources")
 		return
 	}
-	replicas := int32(cfg.Replicas)
 	md.Spec.Resources = v1alpha1.ResourceSettings{CPU: cfg.CPU, Memory: cfg.Memory}
-	md.Spec.Replicas = &replicas
+	md.Spec.Replicas = &cfg.Replicas
 	if cfg.VLLM != nil {
 		md.Spec.VLLM = cfg.VLLM.settings()
 	}

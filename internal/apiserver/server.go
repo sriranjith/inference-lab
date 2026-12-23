@@ -9,10 +9,11 @@ import (
 	"sync"
 	"time"
 
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
 	"inference.local/lab/internal/benchmark"
 	"inference.local/lab/internal/httpx"
 	"inference.local/lab/internal/platform"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 // DefaultUpstreamTimeout bounds a single upstream inference request.

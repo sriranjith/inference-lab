@@ -164,7 +164,7 @@ func (p *Preparer) get(ctx context.Context, address string) (*http.Response, err
 		return nil, err
 	}
 	if resp.StatusCode != http.StatusOK {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 	return resp, nil
@@ -174,7 +174,7 @@ func (p *Preparer) get(ctx context.Context, address string) (*http.Response, err
 // final rename stays on one filesystem.
 func (p *Preparer) stage(id string) (string, error) {
 	staging := filepath.Join(p.Root, "staging")
-	if err := os.MkdirAll(staging, 0o755); err != nil {
+	if err := os.MkdirAll(staging, 0o750); err != nil {
 		return "", err
 	}
 	return os.MkdirTemp(staging, id+"-")
@@ -184,11 +184,16 @@ func (p *Preparer) stage(id string) (string, error) {
 // artifact is accepted only when its manifest is byte-identical.
 func (p *Preparer) publish(tmp, relative string, manifest []byte) error {
 	final := filepath.Join(p.Root, relative)
-	if err := os.MkdirAll(filepath.Dir(final), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(final), 0o755); err != nil { // #nosec G301 -- serving containers need to traverse the shared artifacts volume.
 		return err
 	}
 	if err := os.Rename(tmp, final); err != nil {
-		existing, readErr := os.ReadFile(filepath.Join(final, "manifest.json"))
+		root, openErr := os.OpenRoot(p.Root)
+		if openErr != nil {
+			return fmt.Errorf("open artifact storage: %w", errors.Join(err, openErr))
+		}
+		defer root.Close()
+		existing, readErr := root.ReadFile(filepath.Join(relative, "manifest.json"))
 		if readErr != nil || string(existing) != string(manifest) {
 			return fmt.Errorf("existing artifact manifest mismatch: %w", err)
 		}

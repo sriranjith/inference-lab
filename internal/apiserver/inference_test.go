@@ -10,10 +10,11 @@ import (
 	"testing"
 	"time"
 
+	corev1 "k8s.io/api/core/v1"
+
 	v1alpha1 "inference.local/lab/api/v1alpha1"
 	"inference.local/lab/internal/dynamicload"
 	"inference.local/lab/internal/platform"
-	corev1 "k8s.io/api/core/v1"
 )
 
 func TestProviderCompletionDistinguishesQuotaFromRateLimit(t *testing.T) {

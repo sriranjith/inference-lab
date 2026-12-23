@@ -12,11 +12,12 @@ import (
 	"strings"
 	"time"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+
 	v1alpha1 "inference.local/lab/api/v1alpha1"
 	"inference.local/lab/internal/dynamicload"
 	"inference.local/lab/internal/httpx"
 	"inference.local/lab/internal/platform"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
 )
 
 const (
