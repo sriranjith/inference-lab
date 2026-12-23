@@ -1,0 +1,25 @@
+# Complete installation: kubectl apply -k config/default
+# Images are set with `kustomize edit set image` or the launcher.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: inference-lab
+labels:
+  - pairs:
+      app.kubernetes.io/name: inference-lab
+      app.kubernetes.io/part-of: inference-lab
+      app.kubernetes.io/managed-by: kustomize
+    includeSelectors: false
+resources:
+  - namespace.yaml
+  - ../crd
+  - ../rbac
+  - ../storage
+  - ../manager
+  - ../platform
+images:
+  - name: inference-operator
+    newTag: local
+  - name: inference-platform
+    newTag: local
+  - name: inference-preparer
+    newTag: local

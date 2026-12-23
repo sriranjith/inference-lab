@@ -1,0 +1,96 @@
+# The selector keeps the original app label: Deployment selectors are
+# immutable, and the model-server NetworkPolicy admits traffic by this label.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: platform-api
+  namespace: inference-lab
+  labels:
+    app.kubernetes.io/component: platform-api
+spec:
+  replicas: 1
+  # SQLite on a ReadWriteOnce volume allows a single writer.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: platform-api
+  template:
+    metadata:
+      labels:
+        app: platform-api
+        app.kubernetes.io/component: platform-api
+    spec:
+      serviceAccountName: platform-api
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: benchmark-history
+          persistentVolumeClaim:
+            claimName: benchmark-history
+        - name: tmp
+          emptyDir: {}
+      containers:
+        - name: platform-api
+          image: inference-platform:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: INFERENCE_GATEWAY_CONFIG
+              valueFrom:
+                secretKeyRef:
+                  name: inference-gateway
+                  key: config.json
+                  optional: true
+          volumeMounts:
+            - name: benchmark-history
+              mountPath: /var/lib/inference-lab
+            - name: tmp
+              mountPath: /tmp
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: "0"
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: platform-api
+  namespace: inference-lab
+  labels:
+    app.kubernetes.io/component: platform-api
+spec:
+  selector:
+    app: platform-api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

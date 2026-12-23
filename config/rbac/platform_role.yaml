@@ -1,0 +1,30 @@
+# Namespace-scoped permissions of the platform API.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: platform-api
+  namespace: inference-lab
+  labels:
+    app.kubernetes.io/component: platform-api
+rules:
+  - apiGroups: [inference.local]
+    resources: [models, modelartifacts, modeldeployments]
+    verbs: [get, list, create, update, delete]
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [get, list, create, update]
+  # Read-only resource browser.
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [services, persistentvolumeclaims, events]
+    verbs: [get, list]
+  # Secret listing exposes metadata only; values are never returned.
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [list]
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [inference-openai, inference-gateway]
+    verbs: [get, patch, update]

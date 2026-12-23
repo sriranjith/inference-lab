@@ -1,0 +1,257 @@
+/* Layer frosted surfaces over the same color wash as Agent Harness. */
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif;
+  --ink: #192540;
+  --muted: #485976;
+  --accent: #344a9e;
+  --accent-surface: #e2eaff;
+  --border: rgb(57 79 138 / 22%);
+  --canvas: #e7eefe;
+  --glass-rim: rgb(255 255 255 / 87%);
+  --glass-fill: linear-gradient(145deg, rgb(255 255 255 / 82%), rgb(237 242 255 / 50%));
+  --glass-chrome: linear-gradient(145deg, rgb(255 255 255 / 64%), rgb(240 246 255 / 34%));
+  --glass-control: linear-gradient(155deg, rgb(255 255 255 / 94%), rgb(232 240 255 / 62%));
+  --glass-shadow: inset 0 1px 0 white, inset 0 -1px 0 rgb(114 148 223 / 20%),
+    0 16px 38px -20px rgb(48 65 122 / 44%), 0 3px 10px rgb(43 66 118 / 7%);
+  --recessed: rgb(227 237 253 / 60%);
+  --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 8% 6%, #fbf7ff, transparent 39%),
+    radial-gradient(ellipse at 78% -12%, #aebfff, transparent 57%),
+    radial-gradient(ellipse at 0% 94%, #ade5ed, transparent 53%),
+    radial-gradient(ellipse at 104% 74%, #dbc2fa, transparent 49%),
+    linear-gradient(135deg, #e7f2ff, #e6ecff 58%, #f0e9fb);
+  background-attachment: fixed;
+}
+
+.app-shell {
+  min-height: 100vh;
+  max-width: 1640px;
+  margin-inline: auto;
+  padding: 18px clamp(14px, 2.6vw, 36px) 40px;
+  display: grid;
+  grid-template-columns: 212px minmax(0, 1fr);
+  gap: clamp(16px, 2.6vw, 36px);
+}
+
+.app-header, .heading, .card, .model-card, .overview, .subnav {
+  background: var(--glass-fill);
+  border: 1px solid var(--glass-rim);
+  border-radius: 24px;
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(24px) saturate(155%);
+  backdrop-filter: blur(24px) saturate(155%);
+}
+
+.app-header {
+  display: flex;
+  position: sticky;
+  z-index: 2;
+  top: 18px;
+  height: calc(100dvh - 36px);
+  overflow-y: auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 26px;
+  padding: 18px 12px 12px;
+  border-radius: 28px;
+  background: var(--glass-chrome);
+}
+
+.product { padding: 2px 5px; color: var(--ink); }
+.brand {
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--glass-rim);
+  border-radius: 13px;
+  background: linear-gradient(145deg, #f8fcff, #bed5ff 58%, #c9baf6);
+  box-shadow: inset 0 1px 1px white, 0 4px 10px rgb(48 65 130 / 18%);
+  color: #283c87;
+  font: 750 15px var(--mono);
+  letter-spacing: -.05em;
+}
+
+.primary-nav { flex-direction: column; gap: 5px; }
+.primary-nav a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 14px;
+  padding: 10px;
+}
+
+.primary-nav a:hover, .primary-nav a[aria-current="page"],
+.subnav :is(a[aria-current="page"], button.selected) {
+  background: var(--glass-control);
+  border-color: var(--glass-rim);
+  box-shadow: inset 0 1px 0 white, 0 3px 10px rgb(48 75 140 / 14%);
+  color: var(--accent);
+}
+
+.nav-icon { width: 1.2rem; text-align: center; color: var(--accent); font: 700 15px var(--mono); }
+.environment {
+  display: grid;
+  gap: 4px;
+  margin-top: auto;
+  padding: 10px 11px;
+  border: 1px solid var(--glass-rim);
+  border-radius: 16px;
+  background: rgb(255 255 255 / 40%);
+  color: var(--ink);
+  white-space: normal;
+}
+.environment small { color: var(--muted); font: 11px var(--mono); }
+:focus-visible, .app-header :focus-visible { outline-color: var(--accent); }
+
+main { width: 100%; min-width: 0; max-width: none; padding: 0; }
+.heading {
+  align-items: center;
+  min-height: 128px;
+  padding: clamp(18px, 3vw, 30px);
+  margin-bottom: 18px;
+  border-radius: 26px;
+  background:
+    radial-gradient(ellipse at 92% -18%, rgb(255 255 255 / 82%), transparent 70%),
+    linear-gradient(115deg, rgb(255 255 255 / 78%), rgb(233 244 255 / 48%) 65%, rgb(195 192 255 / 32%));
+}
+
+.heading h1 { font-size: clamp(29px, 4vw, 43px); }
+.heading p { max-width: 60ch; }
+.grid, .benchmark-page { gap: 18px; }
+
+.subnav { width: fit-content; flex-wrap: nowrap; padding: 5px; border-radius: 18px; }
+.subnav :is(a, button) { border: 1px solid transparent; border-radius: 13px; padding: 8px 12px; }
+.subnav :is(a, button):hover { background-color: rgb(255 255 255 / 70%); color: var(--accent); }
+
+.status-grid, .action-panel, .metrics-panel { background: rgb(220 233 255 / 25%); }
+.status-grid, .status-cell, .action-panel, .metrics-panel, .overview > div + div,
+.benchmark-glossary div, .engine-workloads li, .engine-details, .kube-details,
+.benchmark-table :is(td, th) { border-color: var(--border); }
+.status-detail, .refresh-note { color: var(--muted); }
+.model-icon, .benchmark-comparison { background: var(--accent-surface); color: var(--accent); }
+
+button {
+  border-color: var(--glass-rim);
+  border-radius: 999px;
+  background: var(--glass-control);
+  box-shadow: inset 0 1px 0 white, 0 2px 5px rgb(41 61 107 / 12%);
+  color: var(--ink);
+}
+button:hover:not(:disabled) { border-color: #a8bce4; background: #f9fbff; }
+.primary, .button-primary {
+  border: 1px solid #374a99;
+  border-radius: 999px;
+  background: linear-gradient(155deg, #506bd0, #354da3 60%, #393d87);
+  box-shadow: 0 5px 14px rgb(56 69 148 / 24%), inset 0 1px 0 rgb(255 255 255 / 44%);
+  color: white;
+}
+.primary:hover:not(:disabled), .button-primary:hover:not(:disabled) {
+  border-color: #233b88;
+  background: linear-gradient(155deg, #425fc3, #303b87);
+  color: white;
+}
+.quiet, .subnav button, .error button { box-shadow: none; }
+.quiet { border-radius: 12px; }
+
+label { color: var(--ink); }
+input, textarea, select {
+  color: var(--ink);
+  border-color: var(--border);
+  border-radius: 13px;
+  background: rgb(255 255 255 / 76%);
+  accent-color: var(--accent);
+}
+.benchmark-checkbox input { accent-color: var(--accent); }
+.response, .model-details, .kube-details pre, .kubernetes-resource pre { background: var(--recessed); }
+.response, .model-details, .benchmark-table, .run-summary { border-color: var(--border); border-radius: 15px; }
+.run-summary div, .benchmark-table thead th { background: #e4edff; }
+.benchmark-table thead th { color: var(--ink); }
+.model-details summary, .engine-details summary, .kube-details summary { color: var(--accent); }
+.badge, .pill, .response-state { border-radius: 999px; }
+
+.run-index th[scope="row"] { min-width: 190px; text-align: left; }
+.run-index td { font-variant-numeric: tabular-nums; }
+.run-index-filters { margin-bottom: 16px; }
+.history-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.history-actions .primary { margin: 0; }
+.history-launch { border-radius: 999px; font-size: 13px; font-weight: 650; text-decoration: none; }
+.secrets-stack { display: grid; gap: 18px; }
+.run-index-name { display: block; margin-bottom: 4px; overflow-wrap: anywhere; }
+.rich-answer { white-space: normal; }
+.rich-answer > :first-child { margin-top: 0; }
+.rich-answer > :last-child { margin-bottom: 0; }
+.rich-answer :is(p, li) { color: inherit; line-height: inherit; }
+.rich-answer pre { padding: 12px; background: var(--recessed); color: var(--ink); border-radius: 12px; }
+.rich-answer code { font: .88em var(--mono); }
+.rich-answer .rich-table { overflow-x: auto; }
+.rich-answer table { border-collapse: collapse; }
+.rich-answer :is(th,td) { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
+
+@media (max-width: 905px) {
+  .app-shell { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 10px; }
+  .app-header {
+    display: grid;
+    position: static;
+    height: auto;
+    overflow: visible;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    padding: 10px;
+    border-radius: 22px;
+  }
+  .primary-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 4px;
+  }
+  .environment { grid-column: 2; grid-row: 1; margin: 0; padding: 6px 8px; }
+}
+@media (max-width: 540px) {
+  .heading { flex-wrap: wrap; min-height: 104px; }
+  .history-heading { flex-wrap: wrap; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .app-header, .heading, .card, .model-card, .overview, .subnav {
+    background: #f5f7ff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  .primary-nav a[aria-current="page"], .subnav :is(a[aria-current="page"], button.selected) {
+    border-color: Highlight;
+  }
+}
+
+.result-views {
+  max-width: 100%;
+  flex-wrap: wrap;
+  margin-block: 16px;
+}
+
+.result-views button {
+  flex: 0 0 auto;
+}
+
+.catalog-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.catalog-filters label {
+  flex: 1 1 10rem;
+  margin: 0;
+}
+
+.catalog-filters select {
+  text-transform: capitalize;
+}

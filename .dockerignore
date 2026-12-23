@@ -1,0 +1,11 @@
+.git
+.github
+.vscode
+bin
+dist
+results
+web/node_modules
+web/dist
+docs
+**/__pycache__
+**/*_test.go

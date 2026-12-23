@@ -1,0 +1,14 @@
+apiVersion: inference.local/v1alpha1
+kind: ModelDeployment
+metadata:
+  name: qwen-small
+  namespace: inference-lab
+spec:
+  replicas: 1
+  image: ghcr.io/ggml-org/llama.cpp:server
+  model:
+    repository: Qwen/Qwen2.5-0.5B-Instruct-GGUF
+    quantization: Q4_K_M
+  resources:
+    cpu: "1"
+    memory: 1Gi

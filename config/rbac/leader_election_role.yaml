@@ -1,0 +1,15 @@
+# Permissions for --leader-elect.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: inference-operator-leader-election
+  namespace: inference-lab
+  labels:
+    app.kubernetes.io/component: operator
+rules:
+  - apiGroups: [coordination.k8s.io]
+    resources: [leases]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [create, patch]

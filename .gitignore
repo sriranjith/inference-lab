@@ -1,0 +1,37 @@
+# Build output
+/bin/
+/dist/
+/results/
+/web/node_modules/
+/web/dist/
+
+# Packaged releases
+/inference-lab-*.tar.gz
+/inference-lab-darwin-*/
+/inference-lab-linux-*/
+/SHA256SUMS
+
+# Test and coverage
+cover.out
+*.test
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+/.kubeconfig
+/kubeconfig
+/kubeconfig.local
+
+# Local benchmark databases and SQLite sidecars
+*.sqlite
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+
+# Tooling
+/.vscode/
+.DS_Store
+__pycache__/
